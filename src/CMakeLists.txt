@@ -40,6 +40,8 @@ set(install_includes
 if (FEXCEPT_WITH_MPI)
   add_library(fexcept_mpi)
   target_sources(fexcept_mpi PRIVATE fexcept_mpi.F90 fexcept_mpi_impl.F90)
+  # Enables the MPI sources (guarded, as fpm compiles all sources)
+  target_compile_definitions(fexcept_mpi PRIVATE FEXCEPT_WITH_MPI)
   target_link_libraries(fexcept_mpi PUBLIC MPI::MPI_Fortran fexcept)
   fexcept_setup_library(fexcept_mpi)
   list(APPEND install_targets fexcept_mpi)

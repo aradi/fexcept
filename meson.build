@@ -43,6 +43,8 @@ if mpi_dep.found()
     'src/fexcept_mpi.F90',
     'src/fexcept_mpi_impl.F90',
     dependencies: [fexcept_dep, mpi_dep],
+    # Enables the MPI sources (guarded, as fpm compiles all sources)
+    fortran_args: ['-DFEXCEPT_WITH_MPI'],
     version: meson.project_version(),
     soversion: soversion,
     install: true,

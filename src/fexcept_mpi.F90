@@ -2,8 +2,8 @@
 ! SPDX-FileCopyrightText: The FExcept authors
 ! SPDX-License-Identifier: BSD-2-Clause-Patent
 
-! Skipped when built via fpm without the 'mpi' feature (only fpm defines this macro)
-#ifndef FEXCEPT_FPM_WITHOUT_MPI
+! Compiled only if MPI support is requested (the build systems define FEXCEPT_WITH_MPI then)
+#ifdef FEXCEPT_WITH_MPI
 
 !> API of the FExcept library for MPI parallel builds
 module fexcept_mpi
