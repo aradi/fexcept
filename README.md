@@ -155,9 +155,9 @@ See the documentation about [Serial exceptions](docs/serial.md) and [MPI
 exceptions](docs/mpi.md) for the details.
 
 
-## Building
+## Building and installing FExcept
 
-FExcept is built with CMake. The relevant options are:
+FExcept is built and installed with CMake. The relevant options are:
 
 | Option | Default | Meaning |
 |--------|---------|---------|
@@ -167,7 +167,8 @@ FExcept is built with CMake. The relevant options are:
 | `FEXCEPT_BUILD_TESTS`       | `ON` for the top-level project | Builds the tests (MPI tests only with `FEXCEPT_WITH_MPI`)   |
 | `FEXCEPT_INSTALL`           | `ON` for the top-level project | Installs the libraries, module files and package files      |
 
-### Building and installing FExcept
+In order to build and install it, execute the following commands. Adjust the
+MPI setting and the installation prefix according to your needs:
 
 ```sh
 cmake -B _build -DCMAKE_BUILD_TYPE=Release -DFEXCEPT_WITH_MPI=ON -DCMAKE_INSTALL_PREFIX=<prefix>
@@ -181,6 +182,8 @@ built with MPI), the module files (in `<libdir>/modules`, adjustable via
 `fexcept.fypp` (and `fexcept_mpi.fpp` and `fexcept_mpi.fypp` if built with MPI)
 in `<prefix>/include`, CMake package files and pkg-config files.
 
+
+## Using FExcept
 
 ### Using FExcept in a CMake project
 
@@ -252,6 +255,41 @@ using an installed FExcept, `fexcept_mpi` does not contain the MPI flags: add
 `dependency('mpi', language: 'fortran')` to your target as well.
 
 
+### Using FExcept in an fpm project
+
+FExcept can be used as a dependency in projects built with the [Fortran package
+manager](https://fpm.fortran-lang.org) (fpm 0.13 or newer). fpm builds only the
+library (no tests or examples). Request the `mpi` feature if you need the MPI
+exceptions:
+
+```toml
+[dependencies]
+fexcept = { git = "<FExcept repository URL>", tag = "<version>" }                     # serial
+fexcept = { git = "<FExcept repository URL>", tag = "<version>", features = ["mpi"] } # with MPI
+```
+
+The dependency provides the module files and the directory of the include files,
+so that `#include "fexcept.fpp"` (or `"fexcept_mpi.fpp"`) works in your sources
+without further settings. Define `FEXCEPT_DEBUG=1` to compile your code in debug
+mode, either permanently in your manifest (`macros = ["FEXCEPT_DEBUG=1"]` in the
+`[preprocess.cpp]` table) or for a given build (e.g. `fpm build --profile debug
+--flag "-DFEXCEPT_DEBUG=1"`). Projects using the MPI exceptions need the MPI
+metapackage of fpm themselves, which requires implicit typing and implicit
+external interfaces to be allowed:
+
+```toml
+[dependencies]
+fexcept = { git = "<FExcept repository URL>", tag = "<version>", features = ["mpi"] }
+mpi = "*"
+
+[fortran]
+implicit-typing = true
+implicit-external = true
+```
+
+Run MPI programs via `fpm run --runner "mpiexec -n 4"`.
+
+
 ### Using FExcept with the Fypp preprocessor
 
 Projects using the [Fypp](https://github.com/aradi/fypp) preprocessor can use
@@ -261,7 +299,7 @@ counterparts. The debug mode is selected via the Fypp variable `FEXCEPT_DEBUG`
 when preprocessing (e.g. `fypp -DFEXCEPT_DEBUG=1`).
 
 
-### Compiling code using FExcept
+### General remarks on compiling code using FExcept
 
 * **Debug mode per source file.** Client code is compiled in debug mode with
   extra exception checks if `FEXCEPT_DEBUG` is defined with a non-zero value

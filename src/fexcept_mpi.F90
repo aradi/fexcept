@@ -2,6 +2,9 @@
 ! SPDX-FileCopyrightText: The FExcept authors
 ! SPDX-License-Identifier: BSD-2-Clause-Patent
 
+! Compiled only if MPI support is requested (the build systems define FEXCEPT_WITH_MPI then)
+#ifdef FEXCEPT_WITH_MPI
+
 !> API of the FExcept library for MPI parallel builds
 module fexcept_mpi
   use mpi_f08, only : MPI_Comm, MPI_COMM_NULL
@@ -354,3 +357,5 @@ module fexcept_mpi
   end interface
 
 end module fexcept_mpi
+
+#endif

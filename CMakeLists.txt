@@ -10,9 +10,14 @@ cmake_minimum_required(VERSION 3.25)
 
 list(APPEND CMAKE_MESSAGE_CONTEXT FExcept)
 
+# The version is stored in the file VERSION (shared with the Meson and fpm builds)
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" _fexcept_version)
+string(STRIP "${_fexcept_version}" _fexcept_version)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
+
 project(
   FExcept
-  VERSION 0.1.0
+  VERSION ${_fexcept_version}
   DESCRIPTION "Library offering modern and robust exception-like error handling for Fortan"
   LANGUAGES Fortran
 )
