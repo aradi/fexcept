@@ -227,6 +227,29 @@ compiler wrapper of your MPI implementation (e.g. `mpifort`) when compiling and
 linking against `fexcept_mpi`.
 
 
+### Using FExcept in a Meson project
+
+FExcept contains a minimal Meson build, which builds only the libraries (no
+tests or examples), so that Meson projects can use FExcept as a subproject (e.g.
+via a wrap file in `subprojects/`):
+
+```meson
+fexcept_dep = dependency('fexcept', fallback: ['fexcept', 'fexcept_dep'],
+                         default_options: ['mpi=enabled'])  # only if MPI is needed
+fexcept_mpi_dep = dependency('fexcept_mpi', fallback: ['fexcept', 'fexcept_mpi_dep'])
+```
+
+Meson uses an installed FExcept (found via pkg-config) if available, and builds
+the subproject otherwise. The MPI library is built only if the `mpi` option is
+enabled. Pass it with the first `dependency()` call which uses the subproject
+(or set it via `-Dfexcept:mpi=enabled`) The dependencies provide the library,
+the module files and the include directory. Define `FEXCEPT_DEBUG=1` (e.g. via
+`fortran_args`) to compile your code in debug mode. The directory containing
+the include files is available as `fexcept_dep.get_variable('includedir')`. When
+using an installed FExcept, `fexcept_mpi` does not contain the MPI flags: add
+`dependency('mpi', language: 'fortran')` to your target as well.
+
+
 ### Using FExcept with the Fypp preprocessor
 
 Projects using the [Fypp](https://github.com/aradi/fypp) preprocessor can use
