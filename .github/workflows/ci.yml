@@ -21,15 +21,20 @@ permissions:
 jobs:
 
   test:
-    name: Tests (${{ matrix.build-type }}, MPI ${{ matrix.mpi }})
-    runs-on: ubuntu-latest
+    name: Tests (${{ matrix.os }}, ${{ matrix.build-type }}, MPI ${{ matrix.mpi }})
+    runs-on: ${{ matrix.os }}
 
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, macos-latest]
         build-type: [Debug, Release]
         # MPI implementation to test with (none: serial build)
         mpi: [none, openmpi, mpich]
+        exclude:
+          # The MPICH of Homebrew lacks the mpi_f08 module
+          - os: macos-latest
+            mpi: mpich
 
     env:
       # Allow more MPI processes than available cores (Open MPI 4 and 5; MPICH allows it anyway)
@@ -40,18 +45,30 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Install compiler and build tools
+      - name: Install compiler and build tools (Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gfortran ninja-build
 
-      - name: Install Open MPI
-        if: matrix.mpi == 'openmpi'
+      - name: Install Open MPI (Linux)
+        if: runner.os == 'Linux' && matrix.mpi == 'openmpi'
         run: sudo apt-get install -y --no-install-recommends libopenmpi-dev openmpi-bin
 
-      - name: Install MPICH
-        if: matrix.mpi == 'mpich'
+      - name: Install MPICH (Linux)
+        if: runner.os == 'Linux' && matrix.mpi == 'mpich'
         run: sudo apt-get install -y --no-install-recommends libmpich-dev mpich
+
+      - name: Install compiler and build tools (macOS)
+        if: runner.os == 'macOS'
+        run: brew install gcc ninja
+
+      - name: Install Open MPI (macOS)
+        if: runner.os == 'macOS' && matrix.mpi == 'openmpi'
+        run: |
+          brew install open-mpi
+          # The default temporary directory is too long for the Open MPI session directory
+          echo "TMPDIR=/tmp" >> "$GITHUB_ENV"
 
       - name: Set up Python
         uses: actions/setup-python@v5
