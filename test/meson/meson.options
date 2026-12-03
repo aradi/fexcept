@@ -1,0 +1,6 @@
+# This file is part of FExcept
+# SPDX-FileCopyrightText: The FExcept authors
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+
+option('mpi', type: 'boolean', value: false, description: 'Test the MPI exceptions')
+option('mpi_nprocs', type: 'integer', value: 4, description: 'Number of MPI processes for the tests')
