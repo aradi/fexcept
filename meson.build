@@ -3,8 +3,7 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 
 # Library-only build, meant for Meson projects using FExcept as a subproject.
-# Use CMake to develop FExcept itself, to build the tests and examples, and to
-# install the library.
+# Use CMake to develop FExcept itself, to build the tests and examples, and to install the library.
 
 project(
   'fexcept',
@@ -17,10 +16,9 @@ project(
 
 soversion = meson.project_version().split('.')[0]
 
-# Directory containing the fpp and Fypp include files. Exported as 'includedir',
-# the same name as in the pkg-config file, so that
-# dep.get_variable('includedir') works for both subproject and installed
-# FExcept.
+# Directory containing the fpp and Fypp include files. Exported as 'includedir', the same name as
+# in the pkg-config file, so that dep.get_variable('includedir') works for both subproject and
+# installed FExcept.
 includedir = meson.current_source_dir() / 'include'
 
 fexcept_lib = library(

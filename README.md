@@ -242,10 +242,12 @@ fexcept_mpi_dep = dependency('fexcept_mpi', fallback: ['fexcept', 'fexcept_mpi_d
 Meson uses an installed FExcept (found via pkg-config) if available, and builds
 the subproject otherwise. The MPI library is built only if the `mpi` option is
 enabled. Pass it with the first `dependency()` call which uses the subproject
-(or set it via `-Dfexcept:mpi=enabled`) The dependencies provide the library,
-the module files and the include directory. Define `FEXCEPT_DEBUG=1` (e.g. via
-`fortran_args`) to compile your code in debug mode. The directory containing
-the include files is available as `fexcept_dep.get_variable('includedir')`. When
+(or set it via `-Dfexcept:mpi=enabled`). The dependencies provide the library,
+the module files and the directory of the include files, so that
+`#include "fexcept.fpp"` (or `"fexcept_mpi.fpp"`) works in your sources without
+further settings. Define `FEXCEPT_DEBUG=1` (e.g. via `fortran_args`) to compile
+your code in debug mode. Should you need the path of the include directory
+explicitly, it is available as `fexcept_dep.get_variable('includedir')`. When
 using an installed FExcept, `fexcept_mpi` does not contain the MPI flags: add
 `dependency('mpi', language: 'fortran')` to your target as well.
 
