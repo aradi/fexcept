@@ -114,6 +114,21 @@ jobs:
       - name: Test (Meson)
         run: meson test -C test/meson/_build --print-errorlogs
 
+      # Tests of the fpm build (examples built in fpm projects using FExcept as dependency, obtained
+      # via a git dependency on the tested commit, as fpm projects using FExcept do)
+      - name: Install fpm
+        uses: fortran-lang/setup-fpm@v12
+        with:
+          fpm-version: v0.14.0
+
+      - name: Test (fpm)
+        run: |
+          dependency="git = \"file://${GITHUB_WORKSPACE}\", rev = \"$(git rev-parse HEAD)\""
+          sed -i.bak "s|path = \"../../..\"|${dependency}|" test/fpm/serial/fpm.toml test/fpm/mpi/fpm.toml
+          test/fpm/run_tests.sh \
+            ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} \
+            ${{ matrix.mpi == 'none' && 'serial' || 'mpi' }}
+
   reuse:
     name: REUSE compliance
     runs-on: ubuntu-latest

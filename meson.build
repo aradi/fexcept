@@ -8,7 +8,7 @@
 project(
   'fexcept',
   'fortran',
-  version: '0.1.0',  # Keep in sync with the version in CMakeLists.txt
+  version: files('VERSION'),
   license: 'BSD-2-Clause-Patent',
   meson_version: '>=1.1',
   default_options: ['buildtype=release'],
@@ -40,8 +40,8 @@ mpi_dep = dependency('mpi', language: 'fortran', required: get_option('mpi'))
 if mpi_dep.found()
   fexcept_mpi_lib = library(
     'fexcept_mpi',
-    'src/fexcept_mpi.f90',
-    'src/fexcept_mpi_impl.f90',
+    'src/fexcept_mpi.F90',
+    'src/fexcept_mpi_impl.F90',
     dependencies: [fexcept_dep, mpi_dep],
     version: meson.project_version(),
     soversion: soversion,

@@ -39,7 +39,7 @@ assert(
 fortran_args = ['-DFEXCEPT_DEBUG=@0@'.format(get_option('debug') ? 1 : 0)]
 
 python = find_program('python3')
-check_output = files('check_output.py')
+check_output = files('../scripts/check_output.py')
 exampledir = meson.project_source_root() / '..' / '..' / 'example'
 
 serial_examples = {

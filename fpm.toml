@@ -1,0 +1,35 @@
+# This file is part of FExcept
+# SPDX-FileCopyrightText: The FExcept authors
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+
+# Library-only build for fpm projects using FExcept as dependency (fpm >= 0.13 needed). Use CMake to
+# develop FExcept itself, to build the tests and examples, and to install the library.
+
+name = "fexcept"
+version = "VERSION"
+license = "BSD-2-Clause-Patent"
+description = "Library offering modern and robust exception-like error handling for Fortran"
+
+[library]
+source-dir = "src"
+include-dir = "include"
+
+# Tests and examples are built by CMake only (some test sources must even fail to compile)
+[build]
+auto-executables = false
+auto-examples = false
+auto-tests = false
+
+# The MPI sources are skipped, unless the 'mpi' feature is requested. As features can only add
+# settings, the macro skipping them is set by the 'serial' feature, which is part of the default
+# profile. The default profile is applied unless features are requested explicitly (e.g. via
+# 'features = ["mpi"]' in the dependency specification of the project using FExcept).
+[features]
+serial.preprocess.cpp.macros = ["FEXCEPT_FPM_WITHOUT_MPI"]
+mpi.dependencies.mpi = "*"
+# Required by the MPI metapackage of fpm
+mpi.fortran.implicit-typing = true
+mpi.fortran.implicit-external = true
+
+[profiles]
+default = ["serial"]
