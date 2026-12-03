@@ -1,0 +1,146 @@
+# This file is part of FExcept
+# SPDX-FileCopyrightText: The FExcept authors
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+
+#[=================================================================================================[
+#                  Basic project definition
+]=================================================================================================]
+
+cmake_minimum_required(VERSION 3.25)
+
+list(APPEND CMAKE_MESSAGE_CONTEXT FExcept)
+
+project(
+  FExcept
+  VERSION 0.1.0
+  DESCRIPTION "Library offering modern and robust exception-like error handling for Fortan"
+  LANGUAGES Fortran
+)
+
+#[=================================================================================================[
+#                  Options
+]=================================================================================================]
+
+option(
+  FEXCEPT_WITH_MPI
+  "Whether library should be built with MPI support"
+  OFF
+)
+option(
+  FEXCEPT_BUILD_EXAMPLES
+  "FExcept: Whether to build the examples"
+  ${PROJECT_IS_TOP_LEVEL}
+)
+option(
+  FEXCEPT_BUILD_TESTS
+  "FExcept: Whether to build the tests"
+  ${PROJECT_IS_TOP_LEVEL}
+)
+option(
+  FEXCEPT_INSTALL
+  "FExcept: Install project"
+  ${PROJECT_IS_TOP_LEVEL}
+)
+set(
+  FEXCEPT_INSTALL_MODULEDIR
+  "modules"
+  CACHE STRING
+  "FExcept: Sub-directory for installed Fortran module files (relative to CMAKE_INSTALL_LIBDIR)"
+)
+
+#[=================================================================================================[
+#                  Project configuration                                                          #
+]=================================================================================================]
+
+include(CMakePackageConfigHelpers)
+include(GNUInstallDirs)
+
+list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
+include(FExceptHelpers)
+
+fexcept_setup_build_type("RelWithDebInfo")
+
+if (FEXCEPT_WITH_MPI)
+  find_package(MPI REQUIRED COMPONENTS Fortran)
+endif ()
+
+
+#[=============================================================================[
+#                       Main definition                                       #
+]=============================================================================]
+
+add_subdirectory(src)
+
+if (FEXCEPT_BUILD_EXAMPLES)
+  add_subdirectory(example)
+endif ()
+
+if (FEXCEPT_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(test)
+endif ()
+
+
+#[=============================================================================[
+#                       Install or Export                                     #
+]=============================================================================]
+
+if (FEXCEPT_INSTALL)
+
+  # pkg-config files
+  configure_file(cmake/fexcept.pc.in fexcept.pc @ONLY)
+  set(pcfiles ${CMAKE_CURRENT_BINARY_DIR}/fexcept.pc)
+  if (FEXCEPT_WITH_MPI)
+    configure_file(cmake/fexcept_mpi.pc.in fexcept_mpi.pc @ONLY)
+    list(APPEND pcfiles ${CMAKE_CURRENT_BINARY_DIR}/fexcept_mpi.pc)
+  endif ()
+  install(
+    FILES ${pcfiles}
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig
+    COMPONENT FExcept_development
+  )
+
+  # cmake export files
+  write_basic_package_version_file(
+    ${CMAKE_CURRENT_BINARY_DIR}/fexcept-config-version.cmake
+    VERSION ${PROJECT_VERSION}
+    COMPATIBILITY SameMajorVersion
+  )
+  configure_package_config_file(
+      cmake/fexcept-config.cmake.in
+      ${CMAKE_CURRENT_BINARY_DIR}/fexcept-config.cmake
+      INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/FExcept
+      PATH_VARS CMAKE_INSTALL_INCLUDEDIR
+  )
+  install(
+    FILES
+      ${CMAKE_CURRENT_BINARY_DIR}/fexcept-config-version.cmake
+      ${CMAKE_CURRENT_BINARY_DIR}/fexcept-config.cmake
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/FExcept
+    COMPONENT FExcept_development
+  )
+
+  export(
+    EXPORT FExceptTargets
+    FILE fexcept-targets.cmake
+    NAMESPACE FExcept::
+  )
+  install(
+    EXPORT FExceptTargets
+    FILE fexcept-targets.cmake
+    NAMESPACE FExcept::
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/FExcept
+    COMPONENT FExcept_development
+  )
+endif ()
+
+# Make project available for FetchContent
+if (NOT PROJECT_IS_TOP_LEVEL)
+  # Directory containing the Fypp include files (to be passed to Fypp via -I)
+  set(FExcept_FYPP_INCLUDE_DIR "${PROJECT_SOURCE_DIR}/include")
+  return(
+    PROPAGATE
+      FExcept_VERSION FExcept_VERSION_MAJOR FExcept_VERSION_MINOR FExcept_VERSION_PATCH
+      FExcept_FYPP_INCLUDE_DIR
+  )
+endif ()

@@ -1,0 +1,13 @@
+# This file is part of FExcept
+# SPDX-FileCopyrightText: The FExcept authors
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+
+prefix=@CMAKE_INSTALL_PREFIX@
+libdir=@CMAKE_INSTALL_FULL_LIBDIR@
+
+Name: @PROJECT_NAME@ (MPI)
+Description: @PROJECT_DESCRIPTION@ (MPI exceptions, use with an MPI compiler wrapper)
+Version: @PROJECT_VERSION@
+
+Requires: fexcept = @PROJECT_VERSION@
+Libs: -L${libdir} -lfexcept_mpi

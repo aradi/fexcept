@@ -1,0 +1,93 @@
+#! This file is part of FExcept
+#! SPDX-FileCopyrightText: The FExcept authors
+#! SPDX-License-Identifier: BSD-2-Clause-Patent
+
+#! Macros for interacting with exceptions and serial exception frames
+#!
+#:mute
+#:if not defined('FEXCEPT_FYPP_INCLUDED_')
+#:set FEXCEPT_FYPP_INCLUDED_ = True
+
+#! Whether the code is processed in debug mode
+#:if defined('FEXCEPT_DEBUG')
+  #:set FEXCEPT_DEBUG_MODE = FEXCEPT_DEBUG is None or bool(FEXCEPT_DEBUG)
+#:else
+  #:set FEXCEPT_DEBUG_MODE = False
+#:endif
+
+#! Type of the locally declared (downstream) serial exception frames
+#:if FEXCEPT_DEBUG_MODE
+  #:set FEXCEPT_FRAME_TYPE = 'checked_exception_frame_t'
+#:else
+  #:set FEXCEPT_FRAME_TYPE = 'exception_frame_t'
+#:endif
+
+
+#! Creates an exception (type(exception_t), allocatable) from an error, recording the location of
+#! the macro. If the exception is already allocated, it is kept unchanged (the first error wins) and
+#! ERROR is not evaluated. Rank-local operation. The exception can be raised via FEXCEPT_RAISE_EXC
+#! in serial code. In MPI code, it must be passed to FEXCEPT_MPI_SYNC_RAISE_EXC on all ranks.
+#:def FEXCEPT_CREATE_EXC(EXC, ERROR)
+block
+  if (.not. allocated(${EXC}$)) then
+    allocate(${EXC}$)
+    allocate(${EXC}$%error, source=${ERROR}$)
+    ${EXC}$%location%file = "${_FILE_}$"
+    ${EXC}$%location%line = ${_LINE_}$
+  end if
+end block
+#:enddef
+
+
+#! Initializes the upstream exception frame, which then needs handling by the caller. Must be the
+#! first statement of every routine receiving an exception frame as dummy argument. Stops the
+#! program if a checked frame still needs handling (passed on without having been handled).
+#:def FEXCEPT_INIT_FRAME(EXCF)
+block
+  call ${EXCF}$%init(file="${_FILE_}$", line=${_LINE_}$)
+end block
+#:enddef
+
+
+#! Raises an exception created from an error (class(error_t)) in the upstream exception frame and
+#! returns. The exception gets the location of the macro.
+#:def FEXCEPT_RAISE_ERROR(EXCF, ERROR)
+block
+  call ${EXCF}$%raise_error(${ERROR}$, file="${_FILE_}$", line=${_LINE_}$)
+  return
+end block
+#:enddef
+
+
+#! Raises an existing exception (type(exception_t), allocatable, e.g. created via FEXCEPT_CREATE_EXC
+#! or caught via FEXCEPT_CATCH) in the upstream exception frame and returns if it is allocated.
+#! Otherwise execution continues normally. The exception keeps its own location (the location of
+#! the macro is used only if it has none). The exception is unallocated on exit.
+#:def FEXCEPT_RAISE_EXC(EXCF, EXC)
+block
+  call ${EXCF}$%raise_exc(${EXC}$, file="${_FILE_}$", line=${_LINE_}$)
+  if (${EXCF}$%has_exception()) return
+end block
+#:enddef
+
+
+#! Propagates the exception status of a downstream exception frame into the upstream exception
+#! frame and returns if there was an exception.
+#:def FEXCEPT_PROPAGATE(EXCF_DOWN, EXCF)
+block
+  call ${EXCF_DOWN}$%propagate(${EXCF}$, file="${_FILE_}$", line=${_LINE_}$)
+  if (${EXCF}$%has_exception()) return
+end block
+#:enddef
+
+
+#! Moves the exception (if any) of a downstream exception frame into an exception
+#! (type(exception_t), allocatable) for local handling.
+#:def FEXCEPT_CATCH(EXCF_DOWN, EXC)
+block
+  call ${EXCF_DOWN}$%catch(${EXC}$, file="${_FILE_}$", line=${_LINE_}$)
+end block
+#:enddef
+
+#:endif
+#:endmute

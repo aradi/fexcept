@@ -1,0 +1,211 @@
+! Licensed under the BSD Zero Clause License:
+! may be freely copied, modified and used without attribution.
+! SPDX-FileCopyrightText: The FExcept authors
+! SPDX-License-Identifier: 0BSD
+
+#include "fexcept_mpi.fpp"
+
+!> Demonstrates MPI exceptions with process groups.
+!!
+!! The processes are split into two groups, each working with its own sub-communicator. An error
+!! raised on some ranks of group 0 is synchronized within the group first (all ranks of group 0
+!! return). When propagating to the routine working on the global communicator, the error status is
+!! synchronized over the global communicator, so that the ranks of group 1 (which did not have any
+!! error) return as well.
+!!
+!! Run it with at least 2 processes, e.g. mpirun -np 4 example_mpi_groups
+!!
+program example_mpi_groups
+  use mpi_f08
+  use fexcept_mpi, only : exception_t, error_t, general_error_t, mpi_exception_frame_t,&
+      & mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE
+  implicit none (type, external)
+
+  !> Number of groups to create
+  integer, parameter :: ngroups = 2
+
+  type(MPI_Comm) :: comm
+  type(exception_t), allocatable :: exc
+  character(1024) :: buffer
+
+  call MPI_Init()
+  comm = MPI_COMM_WORLD
+
+  ! The block construct ensures that the exception frame goes out of scope before the program
+  ! finishes. This makes sure that you get an error (in DEBUG mode) if the frame was not checked for
+  ! an exception. The error occurs independently of whether the frame actually contained
+  ! an exception or not.
+  guard: block
+    type(mpi_down_frame_t) :: excf_down
+    call main(excf_down, comm)
+    FEXCEPT_MPI_CATCH(excf_down, exc)
+  end block guard
+
+  if (allocated(exc)) then
+    call write_rank_message("Exception occurred: ")
+    call write_rank_message("Message: " // exc%error%as_string())
+    write(buffer, "(2a)") "Location: ", exc%location%as_string()
+    call write_rank_message(trim(buffer))
+  end if
+
+  call MPI_Finalize()
+
+  if (allocated(exc)) stop 1, quiet=.true.
+
+
+contains
+
+
+  !> The main routine, working on the global communicator
+  subroutine main(excf, globalcomm)
+
+    !> Exception frame carrying the exception upstream (must be initialized here)
+    class(mpi_exception_frame_t), intent(inout) :: excf
+
+    !> Global MPI communicator
+    type(MPI_Comm), intent(in) :: globalcomm
+
+    ! Exception frame to be passed downstream (to the routines called from here)
+    type(mpi_down_frame_t) :: excf_down
+
+    type(MPI_Comm) :: groupcomm
+    integer :: igroup
+    character(100) :: buffer
+
+    FEXCEPT_MPI_INIT_FRAME(excf, globalcomm)
+
+    ! Create subgroups of ranks
+    call split_into_groups(globalcomm, ngroups, groupcomm, igroup)
+    write(buffer, "(a, i0)") "Working in group ", igroup
+    call write_rank_message(trim(buffer))
+
+    ! Only group 0 raises an error, group 1 finishes its work without any error
+    call group_main(excf_down, groupcomm, igroup, raise=(igroup == 0))
+
+    ! The sub-communicator can be freed before propagating the exception
+    call MPI_Comm_free(groupcomm)
+
+    ! Downstream (excf_down) and upstream (excf) exception frames have different communicators:
+    ! the error status is synchronized over the global communicator (stored in excf) here.
+    ! Ranks of group 1, which have had no exception so far, obtain a placeholder exception.
+    FEXCEPT_MPI_SYNC_PROPAGATE(excf_down, excf)
+
+    call write_rank_message("You should not see this, as group 0 raised an error")
+
+  end subroutine main
+
+
+  !> Group-level routine, working on the communicator of the group
+  subroutine group_main(excf, groupcomm, igroup, raise)
+
+    !> Exception frame carrying the exception upstream (must be initialized here)
+    class(mpi_exception_frame_t), intent(inout) :: excf
+
+    !> Communicator of the group
+    type(MPI_Comm), intent(in) :: groupcomm
+
+    !> Index of the group
+    integer, intent(in) :: igroup
+
+    !> Whether an error should be raised on some ranks of the group
+    logical, intent(in) :: raise
+
+    ! Exception frame to be passed downstream (to the routines called from here)
+    type(mpi_down_frame_t) :: excf_down
+
+    character(100) :: buffer
+
+    FEXCEPT_MPI_INIT_FRAME(excf, groupcomm)
+
+    call routine_with_exception(excf_down, groupcomm, igroup, raise=.false.)
+    ! Same communicator in excf and excf_down: no communication will actually happen
+    FEXCEPT_MPI_SYNC_PROPAGATE(excf_down, excf)
+
+    call routine_with_exception(excf_down, groupcomm, igroup, raise=raise)
+    FEXCEPT_MPI_SYNC_PROPAGATE(excf_down, excf)
+
+    write(buffer, "(a, i0, a)") "Group ", igroup, " finished without error"
+    call write_rank_message(trim(buffer))
+
+  end subroutine group_main
+
+
+  !> A routine that raises an error on the even ranks of the group on request
+  subroutine routine_with_exception(excf, groupcomm, igroup, raise)
+
+    !> Exception frame carrying the exception upstream (must be initialized here)
+    class(mpi_exception_frame_t), intent(inout) :: excf
+
+    !> Communicator of the group
+    type(MPI_Comm), intent(in) :: groupcomm
+
+    !> Index of the group
+    integer, intent(in) :: igroup
+
+    !> Whether the routine should raise an error
+    logical, intent(in) :: raise
+
+    ! Rank-local exception (unallocated if there is none)
+    type(exception_t), allocatable :: exc
+
+    integer :: grouprank
+    character(100) :: buffer
+
+    FEXCEPT_MPI_INIT_FRAME(excf, groupcomm)
+
+    call MPI_Comm_rank(groupcomm, grouprank)
+    if (raise .and. modulo(grouprank, 2) == 0) then
+      ! Executed on some ranks of the group only: keep the error, do not return here
+      write(buffer, "(a, i0, a, i0)") "Error on rank ", grouprank, " of group ", igroup
+      call write_rank_message("Creating error")
+      FEXCEPT_CREATE_EXC(exc, general_error_t(message=trim(buffer)))
+    end if
+
+    ! Executed on all ranks of the group: synchronize within the group and return if necessary
+    FEXCEPT_MPI_SYNC_RAISE_EXC(excf, exc)
+
+  end subroutine routine_with_exception
+
+
+  !> Splits the processes into (almost) equally sized groups of consecutive ranks
+  subroutine split_into_groups(comm, ngroups, groupcomm, igroup)
+
+    !> Communicator to split
+    type(MPI_Comm), intent(in) :: comm
+
+    !> Number of groups
+    integer, intent(in) :: ngroups
+
+    !> Communicator of the group the actual process belongs to
+    type(MPI_Comm), intent(out) :: groupcomm
+
+    !> Index of the group the actual process belongs to
+    integer, intent(out) :: igroup
+
+    integer :: commsize, rank
+
+    call MPI_Comm_size(comm, commsize)
+    call MPI_Comm_rank(comm, rank)
+    igroup = (rank * ngroups) / commsize
+    call MPI_Comm_split(comm, igroup, rank, groupcomm)
+
+  end subroutine split_into_groups
+
+
+  !> Writes a message prefixed with the world rank and a message counter
+  subroutine write_rank_message(msg)
+
+    !> Message to write
+    character(*), intent(in) :: msg
+
+    integer :: rank
+    ! Add a counter to each message so that sorting shows them in the correct order
+    integer, save :: counter = 0
+
+    counter = counter + 1
+    call MPI_Comm_rank(MPI_COMM_WORLD, rank)
+    write(*, "(i2.2, a, i3.3, 2a)") rank, ".", counter, "| ", msg
+
+  end subroutine write_rank_message
+
+end program example_mpi_groups
