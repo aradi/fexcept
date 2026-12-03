@@ -91,6 +91,29 @@ jobs:
       - name: Test
         run: ctest --test-dir _build --output-on-failure
 
+      # Tests of the Meson build (examples built in a Meson project using FExcept as subproject,
+      # obtained via a wrap file cloning the tested commit, as Meson projects using FExcept do)
+      - name: Install Meson
+        run: pip install meson
+
+      - name: Configure (Meson)
+        working-directory: test/meson
+        env:
+          FC: gfortran
+        run: |
+          mkdir -p subprojects
+          printf '[wrap-git]\ndirectory = fexcept\nurl = file://%s\nrevision = %s\n' \
+            "${GITHUB_WORKSPACE}" "$(git rev-parse HEAD)" > subprojects/fexcept.wrap
+          meson setup _build --wrap-mode forcefallback \
+            --buildtype=${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} \
+            -Dmpi=${{ matrix.mpi == 'none' && 'false' || 'true' }}
+
+      - name: Build (Meson)
+        run: meson compile -C test/meson/_build
+
+      - name: Test (Meson)
+        run: meson test -C test/meson/_build --print-errorlogs
+
   reuse:
     name: REUSE compliance
     runs-on: ubuntu-latest
