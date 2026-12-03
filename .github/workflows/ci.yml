@@ -1,0 +1,86 @@
+# This file is part of FExcept
+# SPDX-FileCopyrightText: The FExcept authors
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+# Cancel outdated runs of the same pull request or branch
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+
+  test:
+    name: Tests (${{ matrix.build-type }}, MPI ${{ matrix.mpi }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        build-type: [Debug, Release]
+        # MPI implementation to test with (none: serial build)
+        mpi: [none, openmpi, mpich]
+
+    env:
+      # Allow more MPI processes than available cores (Open MPI 4 and 5; MPICH allows it anyway)
+      OMPI_MCA_rmaps_base_oversubscribe: "1"
+      PRTE_MCA_rmaps_default_mapping_policy: ":oversubscribe"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install compiler and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gfortran ninja-build
+
+      - name: Install Open MPI
+        if: matrix.mpi == 'openmpi'
+        run: sudo apt-get install -y --no-install-recommends libopenmpi-dev openmpi-bin
+
+      - name: Install MPICH
+        if: matrix.mpi == 'mpich'
+        run: sudo apt-get install -y --no-install-recommends libmpich-dev mpich
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Install Fypp
+        run: pip install "fypp>=3.3"
+
+      - name: Configure
+        run: >
+          cmake -B _build -G Ninja
+          -DCMAKE_BUILD_TYPE=${{ matrix.build-type }}
+          -DCMAKE_Fortran_COMPILER=gfortran
+          -DFEXCEPT_WITH_MPI=${{ matrix.mpi == 'none' && 'OFF' || 'ON' }}
+
+      - name: Build
+        run: cmake --build _build
+
+      - name: Test
+        run: ctest --test-dir _build --output-on-failure
+
+  reuse:
+    name: REUSE compliance
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Check REUSE compliance
+        uses: fsfe/reuse-action@v5
