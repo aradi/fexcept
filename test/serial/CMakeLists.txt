@@ -12,13 +12,14 @@ target_compile_definitions(test_serial_cases PRIVATE FEXCEPT_DEBUG=$<CONFIG:Debu
 set(positive_cases
   no_error raise_error raise_exc raise_exc_unallocated rethrow error_code stop_request
 )
-# Misuse cases that must be detected (only checked in debug mode)
+# Misuse cases that must be detected (only checked in debug mode). The regular expressions match
+# the stop message without the compiler dependent prefix (e.g. "ERROR STOP " for gfortran).
 set(negative_cases
-  "fail_missing_init_frame\;ERROR STOP Raising an exception in an exception frame which has not been initialized[^\n]*\ndetected at [^\n]*serial_cases.F90:[0-9]+"
-  "fail_unhandled\;ERROR STOP Unhandled exception frame .* went out of scope\ninitialized at [^\n]*serial_cases.F90:[0-9]+"
-  "fail_reuse\;ERROR STOP Exception frame which still needs handling passed to a routine[^\n]*\ndetected at [^\n]*serial_cases.F90:[0-9]+\npreviously initialized at [^\n]*serial_cases.F90:[0-9]+"
-  "fail_pass_upstream\;ERROR STOP Exception frame which still needs handling passed to a routine"
-  "fail_unhandled_exception\;ERROR STOP Unhandled exception frame .* went out of scope\ninitialized at [^\n]*\ncontained exception: Raised error\n-> raised at [^\n]*serial_cases.F90:[0-9]+"
+  "fail_missing_init_frame\;Raising an exception in an exception frame which has not been initialized[^\n]*\ndetected at [^\n]*serial_cases.F90:[0-9]+"
+  "fail_unhandled\;Unhandled exception frame .* went out of scope\ninitialized at [^\n]*serial_cases.F90:[0-9]+"
+  "fail_reuse\;Exception frame which still needs handling passed to a routine[^\n]*\ndetected at [^\n]*serial_cases.F90:[0-9]+\npreviously initialized at [^\n]*serial_cases.F90:[0-9]+"
+  "fail_pass_upstream\;Exception frame which still needs handling passed to a routine"
+  "fail_unhandled_exception\;Unhandled exception frame .* went out of scope\ninitialized at [^\n]*\ncontained exception: Raised error\n-> raised at [^\n]*serial_cases.F90:[0-9]+"
 )
 
 foreach (case IN LISTS positive_cases)
@@ -102,12 +103,12 @@ endforeach ()
 
 # Misuses in B (or bugs of A affecting B's frames) which must be detected, with expected message
 set(mixed_negative_cases
-  "fail_unhandled\;ERROR STOP Unhandled exception frame .* went out of scope"
-  "fail_reuse\;ERROR STOP Exception frame which still needs handling passed to a routine"
-  "fail_a_missing_init\;ERROR STOP Propagating from an exception frame which has not been initialized"
-  "fail_a_raise_missing_init\;ERROR STOP Raising an exception in an exception frame which has not been initialized"
-  "fail_callback_missing_init\;ERROR STOP Propagating into an exception frame which has not been initialized"
-  "fail_callback_unhandled\;ERROR STOP Unhandled exception frame .* went out of scope"
+  "fail_unhandled\;Unhandled exception frame .* went out of scope"
+  "fail_reuse\;Exception frame which still needs handling passed to a routine"
+  "fail_a_missing_init\;Propagating from an exception frame which has not been initialized"
+  "fail_a_raise_missing_init\;Raising an exception in an exception frame which has not been initialized"
+  "fail_callback_missing_init\;Propagating into an exception frame which has not been initialized"
+  "fail_callback_unhandled\;Unhandled exception frame .* went out of scope"
 )
 foreach (case_and_regex IN LISTS mixed_negative_cases)
   list(GET case_and_regex 0 case)
@@ -115,3 +116,6 @@ foreach (case_and_regex IN LISTS mixed_negative_cases)
   add_test(NAME serial_mixed_${case} COMMAND $<TARGET_FILE:test_serial_mixed> ${case})
   set_tests_properties(serial_mixed_${case} PROPERTIES PASS_REGULAR_EXPRESSION "${regex}")
 endforeach ()
+
+get_property(serial_tests DIRECTORY PROPERTY TESTS)
+fexcept_set_single_image(${serial_tests})

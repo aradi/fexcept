@@ -31,6 +31,21 @@ endfunction ()
 
 add_library(fexcept)
 target_sources(fexcept PRIVATE fexcept.f90 fexcept_impl.f90)
+if (FEXCEPT_WITH_COARRAY)
+  # In a coarray enabled build, all libraries and the code using them must be compiled (Fortran
+  # sources only) and linked with the coarray flags, as some compilers (e.g. gfortran) change the
+  # layout of derived types with allocatable components in coarray mode. All other FExcept libraries
+  # link to fexcept, so the flags are set (publicly) here. The link flags are only applied to
+  # executables, as they may pull in a static coarray runtime (e.g. gfortran's libcaf_shmem.a), which
+  # can not be linked into shared libraries.
+  target_compile_options(
+    fexcept PUBLIC "$<$<COMPILE_LANGUAGE:Fortran>:${FEXCEPT_COARRAY_COMPILE_OPTIONS}>"
+  )
+  target_link_options(
+    fexcept PUBLIC
+    "$<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:${FEXCEPT_COARRAY_LINK_OPTIONS}>"
+  )
+endif ()
 fexcept_setup_library(fexcept)
 set(install_targets fexcept)
 set(install_includes
@@ -48,6 +63,19 @@ if (FEXCEPT_WITH_MPI)
   list(APPEND install_includes
     "${PROJECT_SOURCE_DIR}/include/fexcept_mpi.fpp"
     "${PROJECT_SOURCE_DIR}/include/fexcept_mpi.fypp"
+  )
+endif ()
+if (FEXCEPT_WITH_COARRAY)
+  add_library(fexcept_coarray)
+  target_sources(fexcept_coarray PRIVATE fexcept_coarray.F90 fexcept_coarray_impl.F90)
+  # Enables the coarray sources (guarded, as fpm compiles all sources)
+  target_compile_definitions(fexcept_coarray PRIVATE FEXCEPT_WITH_COARRAY)
+  target_link_libraries(fexcept_coarray PUBLIC fexcept)
+  fexcept_setup_library(fexcept_coarray)
+  list(APPEND install_targets fexcept_coarray)
+  list(APPEND install_includes
+    "${PROJECT_SOURCE_DIR}/include/fexcept_coarray.fpp"
+    "${PROJECT_SOURCE_DIR}/include/fexcept_coarray.fypp"
   )
 endif ()
 

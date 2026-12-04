@@ -24,11 +24,14 @@ auto-executables = false
 auto-examples = false
 auto-tests = false
 
-# The MPI sources are only compiled if the 'mpi' feature is requested (e.g. via
-# 'features = ["mpi"]' in the dependency specification of the project using FExcept)
+# The MPI and coarray sources are only compiled if the 'mpi' or 'coarray' feature is requested (e.g.
+# via 'features = ["mpi"]' in the dependency specification of the project using FExcept)
 [features]
 mpi.preprocess.cpp.macros = ["FEXCEPT_WITH_MPI"]
 mpi.dependencies.mpi = "*"
 # Required by the MPI metapackage of fpm
 mpi.fortran.implicit-typing = true
 mpi.fortran.implicit-external = true
+# The coarray flags can not be set here, as fpm ignores the compiler and linker flags of dependencies.
+# The project using FExcept must set them (for all compilers it supports) in its own manifest.
+coarray.preprocess.cpp.macros = ["FEXCEPT_WITH_COARRAY"]

@@ -32,6 +32,23 @@ option(
   OFF
 )
 option(
+  FEXCEPT_WITH_COARRAY
+  "Whether library should be built with coarray support"
+  OFF
+)
+set(
+  FEXCEPT_COARRAY_FLAGS
+  ""
+  CACHE STRING
+  "FExcept: Compiler and linker flags enabling coarrays (default: chosen based on the compiler)"
+)
+set(
+  FEXCEPT_COARRAY_LINK_FLAGS
+  ""
+  CACHE STRING
+  "FExcept: Additional linker flags for coarray programs (e.g. coarray runtime library)"
+)
+option(
   FEXCEPT_BUILD_EXAMPLES
   "FExcept: Whether to build the examples"
   ${PROJECT_IS_TOP_LEVEL}
@@ -69,6 +86,10 @@ if (FEXCEPT_WITH_MPI)
   find_package(MPI REQUIRED COMPONENTS Fortran)
 endif ()
 
+if (FEXCEPT_WITH_COARRAY)
+  fexcept_setup_coarray_flags()
+endif ()
+
 
 #[=============================================================================[
 #                       Main definition                                       #
@@ -93,11 +114,22 @@ endif ()
 if (FEXCEPT_INSTALL)
 
   # pkg-config files
+  if (FEXCEPT_WITH_COARRAY)
+    set(FEXCEPT_COARRAY_FLAGS_PC "${FEXCEPT_COARRAY_FLAGS}")
+    set(FEXCEPT_COARRAY_LINK_FLAGS_PC "${FEXCEPT_COARRAY_LINK_FLAGS}")
+  else ()
+    set(FEXCEPT_COARRAY_FLAGS_PC "")
+    set(FEXCEPT_COARRAY_LINK_FLAGS_PC "")
+  endif ()
   configure_file(cmake/fexcept.pc.in fexcept.pc @ONLY)
   set(pcfiles ${CMAKE_CURRENT_BINARY_DIR}/fexcept.pc)
   if (FEXCEPT_WITH_MPI)
     configure_file(cmake/fexcept_mpi.pc.in fexcept_mpi.pc @ONLY)
     list(APPEND pcfiles ${CMAKE_CURRENT_BINARY_DIR}/fexcept_mpi.pc)
+  endif ()
+  if (FEXCEPT_WITH_COARRAY)
+    configure_file(cmake/fexcept_coarray.pc.in fexcept_coarray.pc @ONLY)
+    list(APPEND pcfiles ${CMAKE_CURRENT_BINARY_DIR}/fexcept_coarray.pc)
   endif ()
   install(
     FILES ${pcfiles}

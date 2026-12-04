@@ -6,10 +6,14 @@ prefix=@CMAKE_INSTALL_PREFIX@
 libdir=@CMAKE_INSTALL_FULL_LIBDIR@
 includedir=@CMAKE_INSTALL_FULL_INCLUDEDIR@
 moduledir=${libdir}/@FEXCEPT_INSTALL_MODULEDIR@
+# Coarray flags (empty if FExcept was built without coarray support). If set, all code using FExcept
+# must be compiled and linked with them.
+coarray_flags=@FEXCEPT_COARRAY_FLAGS_PC@
+coarray_link_flags=@FEXCEPT_COARRAY_LINK_FLAGS_PC@
 
 Name: @PROJECT_NAME@
 Description: @PROJECT_DESCRIPTION@
 Version: @PROJECT_VERSION@
 
-Cflags: -I${moduledir} -I${includedir}
-Libs: -L${libdir} -lfexcept
+Cflags: -I${moduledir} -I${includedir} ${coarray_flags}
+Libs: -L${libdir} -lfexcept ${coarray_flags} ${coarray_link_flags}

@@ -62,6 +62,7 @@ foreach (example_and_regex IN LISTS serial_examples)
     FIXTURES_REQUIRED example_serial_built
     PASS_REGULAR_EXPRESSION "${regex}"
   )
+  fexcept_set_single_image(example_serial_${example})
 endforeach ()
 
 if (FEXCEPT_WITH_MPI)
@@ -83,6 +84,27 @@ if (FEXCEPT_WITH_MPI)
       example_mpi_${example}
       PROPERTIES
       FIXTURES_REQUIRED example_mpi_built
+      PASS_REGULAR_EXPRESSION "${regex}"
+    )
+  endforeach ()
+endif ()
+
+if (FEXCEPT_WITH_COARRAY)
+  fexcept_add_example_build(coarray)
+  set(coarray_examples
+    "simple\;Message: Exception raised for demonstration"
+    "teams\;Message: Error on image [0-9]+ of team [0-9]+"
+  )
+  foreach (example_and_regex IN LISTS coarray_examples)
+    list(GET example_and_regex 0 example)
+    list(GET example_and_regex 1 regex)
+    fexcept_add_coarray_test(
+      example_coarray_${example} "${CMAKE_CURRENT_BINARY_DIR}/coarray/example_coarray_${example}"
+    )
+    set_tests_properties(
+      example_coarray_${example}
+      PROPERTIES
+      FIXTURES_REQUIRED example_coarray_built
       PASS_REGULAR_EXPRESSION "${regex}"
     )
   endforeach ()

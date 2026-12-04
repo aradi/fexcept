@@ -8,3 +8,21 @@ option(
   value: 'disabled',
   description: 'Build the MPI exceptions library (fexcept_mpi)',
 )
+option(
+  'coarray',
+  type: 'feature',
+  value: 'disabled',
+  description: 'Build the coarray exceptions library (fexcept_coarray)',
+)
+option(
+  'coarray_flags',
+  type: 'array',
+  value: [],
+  description: 'Compiler and linker flags enabling coarrays (default: chosen based on the compiler)',
+)
+option(
+  'coarray_link_flags',
+  type: 'array',
+  value: [],
+  description: 'Additional linker flags for coarray programs (e.g. coarray runtime library)',
+)
