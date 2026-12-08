@@ -21,8 +21,8 @@ module fexcept_coarray
   !> Exception frame associated with a team of images
   !!
   !! The frame is associated with the team which is current when it is initialized. As the
-  !! collective subroutines (co_max(), etc.) always act on the current team, all collective
-  !! methods of the frame must be called while that team is current.
+  !! collective subroutines always act on the current team, all collective methods of the frame must
+  !! be called while that team is current.
   !!
   !! Follows the method naming conventions of exception_frame_t. Additionally, all collective
   !! methods (and only those) start with sync_.

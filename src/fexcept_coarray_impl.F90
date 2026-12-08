@@ -11,7 +11,8 @@
 !! The documentation of the procedures is in the parent module fexcept_coarray.
 !!
 submodule (fexcept_coarray) fexcept_coarray_impl
-  use iso_fortran_env, only : error_unit
+  use fexcept_helpers, only : caf_frame_kind, check_init_, check_raise_, check_catch_,&
+      & check_propagation_, check_final_, detail_, stop_
   implicit none (type, external)
 
 contains
@@ -43,14 +44,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    if (this%excf_%needs_handling()) then
-      call stop_("Coarray exception frame which still needs handling passed to a routine (not&
-          & handled after a previous call, or upstream frame passed on instead of a local&
-          & downstream frame)"&
-          & // detail_("detected at", source_location_t(file, line))&
-          & // detail_("previously initialized at", this%init_location)&
-          & // exception_detail_(this%excf_))
-    end if
+    call check_init_(this%excf_, caf_frame_kind, this%init_location, file, line)
     this%init_location = source_location_t(file, line)
     call this%caf_exception_frame_t%init(file, line)
 
@@ -77,17 +71,7 @@ contains
 
     logical :: had_location
 
-    if (.not. this%excf_%needs_handling()) then
-      call stop_("Raising an exception in a coarray exception frame which has not been initialized&
-          & (missing FEXCEPT_CAF_INIT_FRAME?)"&
-          & // detail_("detected at", source_location_t(file, line)))
-    end if
-    if (this%excf_%has_exception()) then
-      call stop_("Raising an exception in a coarray exception frame which already contains one"&
-          & // detail_("detected at", source_location_t(file, line))&
-          & // detail_("initialized at", this%init_location)&
-          & // exception_detail_(this%excf_))
-    end if
+    call check_raise_(this%excf_, caf_frame_kind, this%init_location, file, line)
     call check_current_team_(this, file, line)
     had_location = allocated(exc)
     if (had_location) had_location = allocated(exc%location%file)
@@ -121,7 +105,7 @@ contains
 
     logical :: had_exception
 
-    call check_propagation_(this%excf_, upstream%excf_, file, line)
+    call check_propagation_(this%excf_, upstream%excf_, caf_frame_kind, file, line)
     call check_current_team_(upstream, file, line)
     if (this%num_images_ > upstream%num_images_) then
       call stop_("Propagating from a coarray exception frame whose team contains more images than&
@@ -153,11 +137,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    if (.not. this%excf_%needs_handling()) then
-      call stop_("Catching from a coarray exception frame which has not been initialized (missing&
-          & FEXCEPT_CAF_INIT_FRAME in the called routine?)"&
-          & // detail_("detected at", source_location_t(file, line)))
-    end if
+    call check_catch_(this%excf_, caf_frame_kind, file, line)
     call this%caf_exception_frame_t%catch(exc, file, line)
 
   end subroutine checked_caf_exception_frame_catch
@@ -180,7 +160,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    call check_propagation_(this%excf_, upstream, file, line)
+    call check_propagation_(this%excf_, upstream, caf_frame_kind, file, line)
     call this%caf_exception_frame_t%propagate_to_serial(upstream, file, line)
     call upstream%record_propagation(file, line)
 
@@ -204,41 +184,9 @@ contains
   module subroutine checked_caf_exception_frame_final(this)
     type(checked_caf_exception_frame_t), intent(in) :: this
 
-    if (this%excf_%needs_handling()) then
-      call stop_("Unhandled coarray exception frame (neither caught nor propagated) went out of&
-          & scope"&
-          & // detail_("initialized at", this%init_location)&
-          & // exception_detail_(this%excf_))
-    end if
+    call check_final_(this%excf_, caf_frame_kind, this%init_location)
 
   end subroutine checked_caf_exception_frame_final
-
-
-  !! Checks the (wrapped) frames of a propagation from a checked coarray frame
-  subroutine check_propagation_(excf_down, excf_up, file, line)
-    type(exception_frame_t), intent(in) :: excf_down
-    class(exception_frame_t), intent(in) :: excf_up
-    character(*), intent(in) :: file
-    integer, intent(in) :: line
-
-    if (.not. excf_down%needs_handling()) then
-      call stop_("Propagating from a coarray exception frame which has not been initialized&
-          & (missing FEXCEPT_CAF_INIT_FRAME in the called routine?)"&
-          & // detail_("detected at", source_location_t(file, line)))
-    end if
-    if (.not. excf_up%needs_handling()) then
-      call stop_("Propagating into an exception frame which has not been initialized (missing&
-          & FEXCEPT_[CAF_]INIT_FRAME in the current routine?)"&
-          & // detail_("detected at", source_location_t(file, line)))
-    end if
-    if (excf_up%has_exception()) then
-      call stop_("Propagating exception status would overwrite an already existing one in the&
-          & upstream exception frame"&
-          & // detail_("detected at", source_location_t(file, line))&
-          & // exception_detail_(excf_up))
-    end if
-
-  end subroutine check_propagation_
 
 
   !! Checks (as far as detectable) whether the team of the frame is the current team
@@ -278,46 +226,6 @@ contains
     end if
 
   end subroutine sync_
-
-
-  ! Line with a labeled location for diagnostic messages
-  pure function detail_(label, location) result(str)
-    character(*), intent(in) :: label
-    type(source_location_t), intent(in) :: location
-    character(:), allocatable :: str
-
-    str = new_line("a") // label // " " // location%as_string()
-
-  end function detail_
-
-
-  ! Lines describing the exception of a frame for diagnostic messages (empty if there is none)
-  pure function exception_detail_(excf) result(str)
-    class(exception_frame_t), intent(in) :: excf
-    character(:), allocatable :: str
-
-    str = ""
-    if (excf%has_exception()) then
-      str = new_line("a") // "contained exception: " // excf%exception_as_string()
-    end if
-
-  end function exception_detail_
-
-
-  ! Stops the program with a (non-constant) message
-  !
-  ! The message is written in a single write statement before stopping (instead of using it as stop
-  ! code), as some coarray runtimes (e.g. gfortran with -fcoarray=shared) interleave the stop codes
-  ! of the stopping images character-wise.
-  !
-  subroutine stop_(msg)
-    character(*), intent(in) :: msg
-
-    write(error_unit, "(a)") msg
-    flush(error_unit)
-    error stop 1
-
-  end subroutine stop_
 
 end submodule fexcept_coarray_impl
 

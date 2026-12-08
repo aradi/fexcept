@@ -30,7 +30,7 @@ function (fexcept_setup_library target)
 endfunction ()
 
 add_library(fexcept)
-target_sources(fexcept PRIVATE fexcept.f90 fexcept_impl.f90)
+target_sources(fexcept PRIVATE fexcept.f90 fexcept_helpers.f90 fexcept_impl.f90)
 if (FEXCEPT_WITH_COARRAY)
   # In a coarray enabled build, all libraries and the code using them must be compiled (Fortran
   # sources only) and linked with the coarray flags, as some compilers (e.g. gfortran) change the
@@ -94,14 +94,15 @@ if (FEXCEPT_INSTALL)
       DESTINATION "${CMAKE_INSTALL_BINDIR}"
       COMPONENT FExcept_runtime
   )
-  # Submodule files are only needed to build the library itself. Their names are compiler dependent,
-  # we try to exclude the most likely cases.
+  # Submodule files and the internal helper module are only needed to build the library itself. The
+  # names of the submodule files are compiler dependent, we try to exclude the most likely cases.
   install(
     DIRECTORY "${moduledir}/"
     DESTINATION "${CMAKE_INSTALL_LIBDIR}/${FEXCEPT_INSTALL_MODULEDIR}"
     COMPONENT FExcept_development
     PATTERN "*_impl*" EXCLUDE
     PATTERN "*.smod" EXCLUDE
+    PATTERN "fexcept_helpers.*" EXCLUDE
   )
   install(
     FILES ${install_includes}

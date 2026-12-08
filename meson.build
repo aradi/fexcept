@@ -97,6 +97,7 @@ endif
 fexcept_lib = library(
   'fexcept',
   'src/fexcept.f90',
+  'src/fexcept_helpers.f90',
   'src/fexcept_impl.f90',
   dependencies: coarray_compile_dep,
   override_options: lib_override_options,
