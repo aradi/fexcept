@@ -12,7 +12,7 @@
 !! return). When propagating after the CHANGE TEAM construct, the error status is synchronized over
 !! the parent team, so that the images of team 2 (which did not have any error) return as well.
 !!
-!! Note: the macros which may return (FEXCEPT_COARRAY_SYNC_*, FEXCEPT_COARRAY_PROPAGATE_TO_SERIAL)
+!! Note: the macros which may return (FEXCEPT_CAF_SYNC_*, FEXCEPT_CAF_PROPAGATE_TO_SERIAL)
 !! must not be used within a CHANGE TEAM construct, as returning from it is not allowed.
 !!
 !! Run it with at least 2 images (e.g. GFORTRAN_NUM_IMAGES=4 for gfortran, FOR_COARRAY_NUM_IMAGES=4
@@ -20,8 +20,8 @@
 !!
 program example_coarray_teams
   use iso_fortran_env, only : team_type, INITIAL_TEAM
-  use fexcept_coarray, only : exception_t, error_t, general_error_t, coarray_exception_frame_t,&
-      & coarray_down_frame_t => FEXCEPT_COARRAY_FRAME_TYPE
+  use fexcept_coarray, only : exception_t, error_t, general_error_t, caf_exception_frame_t,&
+      & caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE
   implicit none (type, external)
 
   !> Number of teams to create
@@ -35,9 +35,9 @@ program example_coarray_teams
   ! an exception. The error occurs independently of whether the frame actually contained
   ! an exception or not.
   guard: block
-    type(coarray_down_frame_t) :: excf_down
+    type(caf_down_frame_t) :: excf_down
     call main(excf_down)
-    FEXCEPT_COARRAY_CATCH(excf_down, exc)
+    FEXCEPT_CAF_CATCH(excf_down, exc)
   end block guard
 
   if (allocated(exc)) then
@@ -57,16 +57,16 @@ contains
   subroutine main(excf)
 
     !> Exception frame carrying the exception upstream (must be initialized here)
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
     ! Exception frame to be passed downstream (to the routines called from here)
-    type(coarray_down_frame_t) :: excf_down
+    type(caf_down_frame_t) :: excf_down
 
     type(team_type) :: team
     character(100) :: buffer
 
     ! Associates the frame with the current (initial) team
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
 
     ! Split the images into teams of consecutive images
     form team ((this_image() - 1) * nteams / num_images() + 1, team)
@@ -82,7 +82,7 @@ contains
     ! Downstream (excf_down) and upstream (excf) exception frames belong to different teams:
     ! the error status is synchronized over the initial team (the team of excf) here.
     ! Images of team 2, which have had no exception so far, obtain a placeholder exception.
-    FEXCEPT_COARRAY_SYNC_PROPAGATE(excf_down, excf)
+    FEXCEPT_CAF_SYNC_PROPAGATE(excf_down, excf)
 
     call write_image_message("You should not see this, as team 1 raised an error")
 
@@ -93,25 +93,25 @@ contains
   subroutine team_main(excf, raise)
 
     !> Exception frame carrying the exception upstream (must be initialized here)
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
     !> Whether an error should be raised on some images of the team
     logical, intent(in) :: raise
 
     ! Exception frame to be passed downstream (to the routines called from here)
-    type(coarray_down_frame_t) :: excf_down
+    type(caf_down_frame_t) :: excf_down
 
     character(100) :: buffer
 
     ! Associates the frame with the current team (the team the routine was called in)
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
 
     call routine_with_exception(excf_down, raise=.false.)
     ! Same team in excf and excf_down: no communication will actually happen
-    FEXCEPT_COARRAY_SYNC_PROPAGATE(excf_down, excf)
+    FEXCEPT_CAF_SYNC_PROPAGATE(excf_down, excf)
 
     call routine_with_exception(excf_down, raise=raise)
-    FEXCEPT_COARRAY_SYNC_PROPAGATE(excf_down, excf)
+    FEXCEPT_CAF_SYNC_PROPAGATE(excf_down, excf)
 
     write(buffer, "(a, i0, a)") "Team ", team_number(), " finished without error"
     call write_image_message(trim(buffer))
@@ -123,7 +123,7 @@ contains
   subroutine routine_with_exception(excf, raise)
 
     !> Exception frame carrying the exception upstream (must be initialized here)
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
     !> Whether the routine should raise an error
     logical, intent(in) :: raise
@@ -133,7 +133,7 @@ contains
 
     character(100) :: buffer
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
 
     if (raise .and. modulo(this_image(), 2) == 1) then
       ! Executed on some images of the team only: keep the error, do not return here
@@ -143,7 +143,7 @@ contains
     end if
 
     ! Executed on all images of the team: synchronize within the team and return if necessary
-    FEXCEPT_COARRAY_SYNC_RAISE_EXC(excf, exc)
+    FEXCEPT_CAF_SYNC_RAISE_EXC(excf, exc)
 
   end subroutine routine_with_exception
 

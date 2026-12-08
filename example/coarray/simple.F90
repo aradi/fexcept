@@ -11,8 +11,8 @@
 !! images (e.g. GFORTRAN_NUM_IMAGES=2 for gfortran, FOR_COARRAY_NUM_IMAGES=2 for ifx).
 !!
 program example_coarray_simple
-  use fexcept_coarray, only : exception_t, error_t, general_error_t, coarray_exception_frame_t,&
-      & coarray_down_frame_t => FEXCEPT_COARRAY_FRAME_TYPE
+  use fexcept_coarray, only : exception_t, error_t, general_error_t, caf_exception_frame_t,&
+      & caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE
   implicit none (type, external)
 
   type(exception_t), allocatable :: exc
@@ -23,9 +23,9 @@ program example_coarray_simple
   ! an exception. The error occurs independently of whether the frame actually contained
   ! an exception or not.
   guard: block
-    type(coarray_down_frame_t) :: excf_down
+    type(caf_down_frame_t) :: excf_down
     call main(excf_down)
-    FEXCEPT_COARRAY_CATCH(excf_down, exc)
+    FEXCEPT_CAF_CATCH(excf_down, exc)
   end block guard
 
   if (allocated(exc)) then
@@ -44,24 +44,24 @@ contains
   subroutine main(excf)
 
     !> Exception frame carrying the exception upstream (must be initialized here)
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
     ! Exception frame to be passed downstream (to the routines called from here)
-    type(coarray_down_frame_t) :: excf_down
+    type(caf_down_frame_t) :: excf_down
 
     ! The upstream exception frame must be initialized as the first statement of the routine. It is
     ! associated with the current team (here the initial team containing all images).
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
 
     call write_image_message(&
         & "Calling a routine which might raise an exception, but actually will not")
     call routine_with_exception(excf_down, raise=.false.)
-    FEXCEPT_COARRAY_SYNC_PROPAGATE(excf_down, excf)
+    FEXCEPT_CAF_SYNC_PROPAGATE(excf_down, excf)
 
     call write_image_message(&
         & "Calling the same routine with the exception actually being raised on some images")
     call routine_with_exception(excf_down, raise=.true.)
-    FEXCEPT_COARRAY_SYNC_PROPAGATE(excf_down, excf)
+    FEXCEPT_CAF_SYNC_PROPAGATE(excf_down, excf)
 
     call write_image_message(&
         & "You should not see this, as the raised exception has already been propagated")
@@ -73,7 +73,7 @@ contains
   subroutine routine_with_exception(excf, raise)
 
     !> Exception frame carrying the exception upstream (must be initialized here)
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
     !> Whether the routine should raise an exception
     logical, intent(in) :: raise
@@ -81,7 +81,7 @@ contains
     ! Image-local exception (unallocated if there is none)
     type(exception_t), allocatable :: exc
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
 
     if (raise .and. modulo(this_image(), 2) == 1) then
       ! No synchronization possible here, as this branch is not executed on all images.
@@ -96,7 +96,7 @@ contains
     ! This line is executed by all images: synchronize and raise if an error occurred (an exc
     ! instance was allocated) on any of them.
     call write_image_message("Before raising")
-    FEXCEPT_COARRAY_SYNC_RAISE_EXC(excf, exc)
+    FEXCEPT_CAF_SYNC_RAISE_EXC(excf, exc)
     call write_image_message("After raising (only seen if no image raised an error)")
 
   end subroutine routine_with_exception

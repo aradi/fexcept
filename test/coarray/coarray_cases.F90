@@ -19,8 +19,8 @@
 module coarray_cases
   use iso_fortran_env, only : team_type
   use fexcept_coarray, only : exception_t, general_error_t, stop_request_t, peer_request_t,&
-      & exception_frame_t, down_frame_t => FEXCEPT_FRAME_TYPE, coarray_exception_frame_t,&
-      & coarray_down_frame_t => FEXCEPT_COARRAY_FRAME_TYPE
+      & exception_frame_t, down_frame_t => FEXCEPT_FRAME_TYPE, caf_exception_frame_t,&
+      & caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE
   implicit none (type, external)
 
   private
@@ -77,7 +77,7 @@ contains
   subroutine run_case(excf, case, expected_kind)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
     !> Name of the test case to run
     character(*), intent(in) :: case
@@ -85,11 +85,11 @@ contains
     !> Expected kind of the exception status on the actual image (component of kinds)
     integer, intent(out) :: expected_kind
 
-    type(coarray_down_frame_t) :: excf_down
+    type(caf_down_frame_t) :: excf_down
     integer :: image
     logical :: raised_globally, expect_stop
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
 
     image = this_image()
     raised_globally = .true.
@@ -227,7 +227,7 @@ contains
     else
       expected_kind = kinds%peer
     end if
-    FEXCEPT_COARRAY_SYNC_PROPAGATE(excf_down, excf)
+    FEXCEPT_CAF_SYNC_PROPAGATE(excf_down, excf)
 
   end subroutine run_case
 
@@ -257,7 +257,7 @@ contains
   subroutine raise_on_image(excf, raiser, stop)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
     !> Image (within the current team) raising the exception (non-positive: no image raises)
     integer, intent(in) :: raiser
@@ -268,7 +268,7 @@ contains
     type(exception_t), allocatable :: exc
     logical :: stop_
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
 
     stop_ = .false.
     if (present(stop)) stop_ = stop
@@ -279,7 +279,7 @@ contains
         FEXCEPT_CREATE_EXC(exc, general_error_t(message="Error on raising image"))
       end if
     end if
-    FEXCEPT_COARRAY_SYNC_RAISE_EXC(excf, exc)
+    FEXCEPT_CAF_SYNC_RAISE_EXC(excf, exc)
 
   end subroutine raise_on_image
 
@@ -292,18 +292,18 @@ contains
   subroutine double_create(excf)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
     type(exception_t), allocatable :: exc
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
 
     if (this_image() == raising_image) then
       FEXCEPT_CREATE_EXC(exc, general_error_t(message="First error"))
       FEXCEPT_CREATE_EXC(exc, peer_request_t())
     end if
-    FEXCEPT_COARRAY_SYNC_RAISE_EXC(excf, exc)
-    error stop "double_create: Passed FEXCEPT_COARRAY_SYNC_RAISE_EXC"
+    FEXCEPT_CAF_SYNC_RAISE_EXC(excf, exc)
+    error stop "double_create: Passed FEXCEPT_CAF_SYNC_RAISE_EXC"
 
   end subroutine double_create
 
@@ -312,19 +312,19 @@ contains
   subroutine two_sync_points(excf)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
     type(exception_t), allocatable :: exc
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
 
-    FEXCEPT_COARRAY_SYNC_RAISE_EXC(excf, exc)
+    FEXCEPT_CAF_SYNC_RAISE_EXC(excf, exc)
 
     if (this_image() == raising_image) then
       FEXCEPT_CREATE_EXC(exc, general_error_t(message="Error after first sync point"))
     end if
-    FEXCEPT_COARRAY_SYNC_RAISE_EXC(excf, exc)
-    error stop "two_sync_points: Passed second FEXCEPT_COARRAY_SYNC_RAISE_EXC"
+    FEXCEPT_CAF_SYNC_RAISE_EXC(excf, exc)
+    error stop "two_sync_points: Passed second FEXCEPT_CAF_SYNC_RAISE_EXC"
 
   end subroutine two_sync_points
 
@@ -333,22 +333,22 @@ contains
   recursive subroutine pass_through(excf, levels)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
     !> Number of further levels to pass the exception through
     integer, intent(in) :: levels
 
-    type(coarray_down_frame_t) :: excf_down
+    type(caf_down_frame_t) :: excf_down
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
 
     if (levels > 0) then
       call pass_through(excf_down, levels - 1)
     else
       call raise_on_image(excf_down, raising_image)
     end if
-    FEXCEPT_COARRAY_SYNC_PROPAGATE(excf_down, excf)
-    error stop "pass_through: Passed FEXCEPT_COARRAY_SYNC_PROPAGATE"
+    FEXCEPT_CAF_SYNC_PROPAGATE(excf_down, excf)
+    error stop "pass_through: Passed FEXCEPT_CAF_SYNC_PROPAGATE"
 
   end subroutine pass_through
 
@@ -357,19 +357,19 @@ contains
   subroutine full_sub_team(excf)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
-    type(coarray_down_frame_t) :: excf_down
+    type(caf_down_frame_t) :: excf_down
     type(team_type) :: team
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
 
     call form_round_robin_teams(1, team)
     change team (team)
       call raise_on_image(excf_down, raising_image)
     end team
-    FEXCEPT_COARRAY_SYNC_PROPAGATE(excf_down, excf)
-    error stop "full_sub_team: Passed FEXCEPT_COARRAY_SYNC_PROPAGATE"
+    FEXCEPT_CAF_SYNC_PROPAGATE(excf_down, excf)
+    error stop "full_sub_team: Passed FEXCEPT_CAF_SYNC_PROPAGATE"
 
   end subroutine full_sub_team
 
@@ -378,15 +378,15 @@ contains
   subroutine sub_team(excf, stop)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
     !> Whether a stop request should be raised instead of an error (default: .false.)
     logical, optional, intent(in) :: stop
 
-    type(coarray_down_frame_t) :: excf_down
+    type(caf_down_frame_t) :: excf_down
     type(team_type) :: team
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
 
     call form_round_robin_teams(2, team)
     change team (team)
@@ -397,8 +397,8 @@ contains
         call raise_on_image(excf_down, -1)
       end if
     end team
-    FEXCEPT_COARRAY_SYNC_PROPAGATE(excf_down, excf)
-    error stop "sub_team: Passed FEXCEPT_COARRAY_SYNC_PROPAGATE"
+    FEXCEPT_CAF_SYNC_PROPAGATE(excf_down, excf)
+    error stop "sub_team: Passed FEXCEPT_CAF_SYNC_PROPAGATE"
 
   end subroutine sub_team
 
@@ -407,12 +407,12 @@ contains
   subroutine nested_teams(excf)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
-    type(coarray_down_frame_t) :: excf_down
+    type(caf_down_frame_t) :: excf_down
     type(team_type) :: team
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
 
     call form_round_robin_teams(2, team)
     change team (team)
@@ -422,8 +422,8 @@ contains
         call raise_on_image(excf_down, -1)
       end if
     end team
-    FEXCEPT_COARRAY_SYNC_PROPAGATE(excf_down, excf)
-    error stop "nested_teams: Passed FEXCEPT_COARRAY_SYNC_PROPAGATE"
+    FEXCEPT_CAF_SYNC_PROPAGATE(excf_down, excf)
+    error stop "nested_teams: Passed FEXCEPT_CAF_SYNC_PROPAGATE"
 
   end subroutine nested_teams
 
@@ -438,12 +438,12 @@ contains
   subroutine stop_and_error(excf)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
-    type(coarray_down_frame_t) :: excf_down
+    type(caf_down_frame_t) :: excf_down
     type(team_type) :: team
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
 
     ! Team 1 contains the raising image (as image 1), team 2 the next image of the parent team
     call form_round_robin_teams(4, team)
@@ -457,8 +457,8 @@ contains
         call raise_on_image(excf_down, -1)
       end select
     end team
-    FEXCEPT_COARRAY_SYNC_PROPAGATE(excf_down, excf)
-    error stop "stop_and_error: Passed FEXCEPT_COARRAY_SYNC_PROPAGATE"
+    FEXCEPT_CAF_SYNC_PROPAGATE(excf_down, excf)
+    error stop "stop_and_error: Passed FEXCEPT_CAF_SYNC_PROPAGATE"
 
   end subroutine stop_and_error
 
@@ -471,21 +471,21 @@ contains
   subroutine catch_and_reraise(excf)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
-    type(coarray_down_frame_t) :: excf_down
+    type(caf_down_frame_t) :: excf_down
     type(exception_t), allocatable :: exc
     integer :: has_error
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
 
     call stop_and_error(excf_down)
-    FEXCEPT_COARRAY_CATCH(excf_down, exc)
+    FEXCEPT_CAF_CATCH(excf_down, exc)
     has_error = merge(1, 0, exc_kind(exc) == kinds%error)
     call co_max(has_error)
     if (has_error == 1) then
-      FEXCEPT_COARRAY_SYNC_RAISE_EXC(excf, exc)
-      error stop "catch_and_reraise: Passed FEXCEPT_COARRAY_SYNC_RAISE_EXC"
+      FEXCEPT_CAF_SYNC_RAISE_EXC(excf, exc)
+      error stop "catch_and_reraise: Passed FEXCEPT_CAF_SYNC_RAISE_EXC"
     end if
     error stop "catch_and_reraise: No error found on any image"
 
@@ -499,13 +499,13 @@ contains
   subroutine catch_in_team(excf)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
-    type(coarray_down_frame_t) :: excf_down
+    type(caf_down_frame_t) :: excf_down
     type(exception_t), allocatable :: exc
     type(team_type) :: team
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
 
     call form_round_robin_teams(2, team)
     change team (team)
@@ -514,11 +514,11 @@ contains
       else
         call raise_on_image(excf_down, -1)
       end if
-      FEXCEPT_COARRAY_CATCH(excf_down, exc)
+      FEXCEPT_CAF_CATCH(excf_down, exc)
       if (exc_kind(exc) == kinds%peer) deallocate(exc)
     end team
-    FEXCEPT_COARRAY_SYNC_RAISE_EXC(excf, exc)
-    error stop "catch_in_team: Passed FEXCEPT_COARRAY_SYNC_RAISE_EXC"
+    FEXCEPT_CAF_SYNC_RAISE_EXC(excf, exc)
+    error stop "catch_in_team: Passed FEXCEPT_CAF_SYNC_RAISE_EXC"
 
   end subroutine catch_in_team
 
@@ -527,15 +527,15 @@ contains
   subroutine serial_callee(excf)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
     type(down_frame_t) :: excf_down
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
 
     call serial_raise(excf_down, this_image() == raising_image)
-    FEXCEPT_COARRAY_SYNC_PROPAGATE_FROM_SERIAL(excf_down, excf)
-    error stop "serial_callee: Passed FEXCEPT_COARRAY_SYNC_PROPAGATE_FROM_SERIAL"
+    FEXCEPT_CAF_SYNC_PROPAGATE_FROM_SERIAL(excf_down, excf)
+    error stop "serial_callee: Passed FEXCEPT_CAF_SYNC_PROPAGATE_FROM_SERIAL"
 
   end subroutine serial_callee
 
@@ -544,20 +544,20 @@ contains
   subroutine serial_callee_some_images(excf)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
     type(down_frame_t) :: excf_down
     type(exception_t), allocatable :: exc
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
 
     if (this_image() == raising_image) then
       ! Image-local branch: catch the exception, synchronize after the branch
       call serial_raise(excf_down, .true.)
       FEXCEPT_CATCH(excf_down, exc)
     end if
-    FEXCEPT_COARRAY_SYNC_RAISE_EXC(excf, exc)
-    error stop "serial_callee_some_images: Passed FEXCEPT_COARRAY_SYNC_RAISE_EXC"
+    FEXCEPT_CAF_SYNC_RAISE_EXC(excf, exc)
+    error stop "serial_callee_some_images: Passed FEXCEPT_CAF_SYNC_RAISE_EXC"
 
   end subroutine serial_callee_some_images
 
@@ -566,12 +566,12 @@ contains
   subroutine serial_round_trip(excf)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
     type(down_frame_t) :: excf_down
     type(team_type) :: team
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
 
     call form_round_robin_teams(2, team)
     change team (team)
@@ -583,8 +583,8 @@ contains
       end if
     end team
     ! Images of the other team (no error in the serial routine) obtain a placeholder here
-    FEXCEPT_COARRAY_SYNC_PROPAGATE_FROM_SERIAL(excf_down, excf)
-    error stop "serial_round_trip: Passed FEXCEPT_COARRAY_SYNC_PROPAGATE_FROM_SERIAL"
+    FEXCEPT_CAF_SYNC_PROPAGATE_FROM_SERIAL(excf_down, excf)
+    error stop "serial_round_trip: Passed FEXCEPT_CAF_SYNC_PROPAGATE_FROM_SERIAL"
 
   end subroutine serial_round_trip
 
@@ -598,13 +598,13 @@ contains
     !> Image (within the current team) raising the exception (non-positive: no image raises)
     integer, intent(in) :: raiser
 
-    type(coarray_down_frame_t) :: excf_down
+    type(caf_down_frame_t) :: excf_down
 
     FEXCEPT_INIT_FRAME(excf)
 
     call raise_on_image(excf_down, raiser)
-    FEXCEPT_COARRAY_PROPAGATE_TO_SERIAL(excf_down, excf)
-    if (raiser > 0) error stop "serial_calling_coarray: Passed FEXCEPT_COARRAY_PROPAGATE_TO_SERIAL"
+    FEXCEPT_CAF_PROPAGATE_TO_SERIAL(excf_down, excf)
+    if (raiser > 0) error stop "serial_calling_coarray: Passed FEXCEPT_CAF_PROPAGATE_TO_SERIAL"
 
   end subroutine serial_calling_coarray
 
@@ -630,9 +630,9 @@ contains
   subroutine missing_init_frame(excf)
 
     !> Upstream exception frame (intentionally not initialized)
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
-    ! Missing: FEXCEPT_COARRAY_INIT_FRAME(excf)
+    ! Missing: FEXCEPT_CAF_INIT_FRAME(excf)
 
   end subroutine missing_init_frame
 
@@ -641,11 +641,11 @@ contains
   subroutine unhandled(excf)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
-    type(coarray_down_frame_t) :: excf_down
+    type(caf_down_frame_t) :: excf_down
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
     call raise_on_image(excf_down, -1)
     ! Missing: handling of excf_down
 
@@ -656,15 +656,15 @@ contains
   subroutine unhandled_in_team(excf)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
     type(team_type) :: team
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
     call form_round_robin_teams(2, team)
     change team (team)
       block
-        type(coarray_down_frame_t) :: excf_down
+        type(caf_down_frame_t) :: excf_down
         call raise_on_image(excf_down, -1)
         ! Missing: handling of excf_down
       end block
@@ -677,9 +677,9 @@ contains
   subroutine pass_upstream(excf)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
     call raise_on_image(excf, -1)
 
   end subroutine pass_upstream
@@ -693,17 +693,17 @@ contains
   subroutine serial_missing_init(excf)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
     type(down_frame_t) :: excf_down
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
     if (this_image() == raising_image) then
       call serial_no_init(excf_down)
     else
       call serial_raise(excf_down, .false.)
     end if
-    FEXCEPT_COARRAY_SYNC_PROPAGATE_FROM_SERIAL(excf_down, excf)
+    FEXCEPT_CAF_SYNC_PROPAGATE_FROM_SERIAL(excf_down, excf)
 
   end subroutine serial_missing_init
 
@@ -721,16 +721,16 @@ contains
   subroutine wrong_team(excf)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
     type(exception_t), allocatable :: exc
     type(team_type) :: team
 
     call form_round_robin_teams(2, team)
     change team (team)
-      FEXCEPT_COARRAY_INIT_FRAME(excf)
+      FEXCEPT_CAF_INIT_FRAME(excf)
     end team
-    FEXCEPT_COARRAY_SYNC_RAISE_EXC(excf, exc)
+    FEXCEPT_CAF_SYNC_RAISE_EXC(excf, exc)
 
   end subroutine wrong_team
 
@@ -739,18 +739,18 @@ contains
   subroutine larger_team(excf)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
-    type(coarray_down_frame_t) :: excf_down, excf_down_team
+    type(caf_down_frame_t) :: excf_down, excf_down_team
     type(team_type) :: team
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
     call raise_on_image(excf_down, -1)
     call form_round_robin_teams(2, team)
     change team (team)
       call propagate_into_team(excf_down_team, excf_down)
     end team
-    FEXCEPT_COARRAY_SYNC_PROPAGATE(excf_down_team, excf)
+    FEXCEPT_CAF_SYNC_PROPAGATE(excf_down_team, excf)
 
   end subroutine larger_team
 
@@ -759,13 +759,13 @@ contains
   subroutine propagate_into_team(excf, excf_down)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
     !> Frame initialized in the parent team (should have been propagated there)
-    class(coarray_exception_frame_t), intent(inout) :: excf_down
+    class(caf_exception_frame_t), intent(inout) :: excf_down
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
-    FEXCEPT_COARRAY_SYNC_PROPAGATE(excf_down, excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
+    FEXCEPT_CAF_SYNC_PROPAGATE(excf_down, excf)
 
   end subroutine propagate_into_team
 
@@ -775,16 +775,16 @@ contains
   subroutine sync_in_team(excf)
 
     !> Upstream exception frame
-    class(coarray_exception_frame_t), intent(inout) :: excf
+    class(caf_exception_frame_t), intent(inout) :: excf
 
-    type(coarray_down_frame_t) :: excf_down
+    type(caf_down_frame_t) :: excf_down
     type(team_type) :: team
 
-    FEXCEPT_COARRAY_INIT_FRAME(excf)
+    FEXCEPT_CAF_INIT_FRAME(excf)
     call form_round_robin_teams(2, team)
     change team (team)
       call raise_on_image(excf_down, -1)
-      FEXCEPT_COARRAY_SYNC_PROPAGATE(excf_down, excf)
+      FEXCEPT_CAF_SYNC_PROPAGATE(excf_down, excf)
     end team
 
   end subroutine sync_in_team
@@ -796,7 +796,7 @@ end module coarray_cases
 !> Runs the coarray test case given as command line argument and checks the result on all images
 program test_coarray_cases
   use fexcept_coarray, only : exception_t, propagation_info_t,&
-      & coarray_down_frame_t => FEXCEPT_COARRAY_FRAME_TYPE
+      & caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE
   use coarray_cases, only : run_case, exc_kind, raising_image
   implicit none (type, external)
 
@@ -809,9 +809,9 @@ program test_coarray_cases
   call get_command_argument(1, case)
 
   guard: block
-    type(coarray_down_frame_t) :: excf_down
+    type(caf_down_frame_t) :: excf_down
     call run_case(excf_down, trim(case), expected_kind)
-    FEXCEPT_COARRAY_CATCH(excf_down, exc)
+    FEXCEPT_CAF_CATCH(excf_down, exc)
   end block guard
 
   ! Kind of the own exception

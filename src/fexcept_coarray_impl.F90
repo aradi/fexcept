@@ -17,17 +17,17 @@ submodule (fexcept_coarray) fexcept_coarray_impl
 contains
 
 
-  pure module function coarray_exception_frame_has_exception(this) result(has_exception)
-    class(coarray_exception_frame_t), intent(in) :: this
+  pure module function caf_exception_frame_has_exception(this) result(has_exception)
+    class(caf_exception_frame_t), intent(in) :: this
     logical :: has_exception
 
     has_exception = this%excf_%has_exception()
 
-  end function coarray_exception_frame_has_exception
+  end function caf_exception_frame_has_exception
 
 
-  module subroutine coarray_exception_frame_init(this, file, line)
-    class(coarray_exception_frame_t), intent(inout) :: this
+  module subroutine caf_exception_frame_init(this, file, line)
+    class(caf_exception_frame_t), intent(inout) :: this
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
@@ -35,11 +35,11 @@ contains
     this%team_number_ = team_number()
     call this%excf_%init(file, line)
 
-  end subroutine coarray_exception_frame_init
+  end subroutine caf_exception_frame_init
 
 
-  module subroutine checked_coarray_exception_frame_init(this, file, line)
-    class(checked_coarray_exception_frame_t), intent(inout) :: this
+  module subroutine checked_caf_exception_frame_init(this, file, line)
+    class(checked_caf_exception_frame_t), intent(inout) :: this
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
@@ -52,13 +52,13 @@ contains
           & // exception_detail_(this%excf_))
     end if
     this%init_location = source_location_t(file, line)
-    call this%coarray_exception_frame_t%init(file, line)
+    call this%caf_exception_frame_t%init(file, line)
 
-  end subroutine checked_coarray_exception_frame_init
+  end subroutine checked_caf_exception_frame_init
 
 
-  module subroutine coarray_exception_frame_sync_raise_exc(this, exc, file, line)
-    class(coarray_exception_frame_t), intent(inout) :: this
+  module subroutine caf_exception_frame_sync_raise_exc(this, exc, file, line)
+    class(caf_exception_frame_t), intent(inout) :: this
     type(exception_t), allocatable, intent(inout) :: exc
     character(*), intent(in) :: file
     integer, intent(in) :: line
@@ -66,11 +66,11 @@ contains
     call this%excf_%raise_exc(exc, file, line)
     call sync_(this, file, line)
 
-  end subroutine coarray_exception_frame_sync_raise_exc
+  end subroutine caf_exception_frame_sync_raise_exc
 
 
-  module subroutine checked_coarray_exception_frame_sync_raise_exc(this, exc, file, line)
-    class(checked_coarray_exception_frame_t), intent(inout) :: this
+  module subroutine checked_caf_exception_frame_sync_raise_exc(this, exc, file, line)
+    class(checked_caf_exception_frame_t), intent(inout) :: this
     type(exception_t), allocatable, intent(inout) :: exc
     character(*), intent(in) :: file
     integer, intent(in) :: line
@@ -79,7 +79,7 @@ contains
 
     if (.not. this%excf_%needs_handling()) then
       call stop_("Raising an exception in a coarray exception frame which has not been initialized&
-          & (missing FEXCEPT_COARRAY_INIT_FRAME?)"&
+          & (missing FEXCEPT_CAF_INIT_FRAME?)"&
           & // detail_("detected at", source_location_t(file, line)))
     end if
     if (this%excf_%has_exception()) then
@@ -91,16 +91,16 @@ contains
     call check_current_team_(this, file, line)
     had_location = allocated(exc)
     if (had_location) had_location = allocated(exc%location%file)
-    call this%coarray_exception_frame_t%sync_raise_exc(exc, file, line)
+    call this%caf_exception_frame_t%sync_raise_exc(exc, file, line)
     ! If the exception had a location already, this point is recorded as propagation point
     if (had_location) call this%excf_%record_propagation(file, line)
 
-  end subroutine checked_coarray_exception_frame_sync_raise_exc
+  end subroutine checked_caf_exception_frame_sync_raise_exc
 
 
-  module subroutine coarray_exception_frame_sync_propagate(this, upstream, file, line)
-    class(coarray_exception_frame_t), intent(inout) :: this
-    class(coarray_exception_frame_t), intent(inout) :: upstream
+  module subroutine caf_exception_frame_sync_propagate(this, upstream, file, line)
+    class(caf_exception_frame_t), intent(inout) :: this
+    class(caf_exception_frame_t), intent(inout) :: upstream
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
@@ -110,12 +110,12 @@ contains
     ! exception status is already consistent over the team of the upstream frame.
     if (this%num_images_ /= upstream%num_images_) call sync_(upstream, file, line)
 
-  end subroutine coarray_exception_frame_sync_propagate
+  end subroutine caf_exception_frame_sync_propagate
 
 
-  module subroutine checked_coarray_exception_frame_sync_propagate(this, upstream, file, line)
-    class(checked_coarray_exception_frame_t), intent(inout) :: this
-    class(coarray_exception_frame_t), intent(inout) :: upstream
+  module subroutine checked_caf_exception_frame_sync_propagate(this, upstream, file, line)
+    class(checked_caf_exception_frame_t), intent(inout) :: this
+    class(caf_exception_frame_t), intent(inout) :: upstream
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
@@ -129,67 +129,67 @@ contains
           & // detail_("detected at", source_location_t(file, line)))
     end if
     had_exception = this%excf_%has_exception()
-    call this%coarray_exception_frame_t%sync_propagate(upstream, file, line)
+    call this%caf_exception_frame_t%sync_propagate(upstream, file, line)
     ! Placeholders created by the synchronization start here and need no record
     if (had_exception) call upstream%excf_%record_propagation(file, line)
 
-  end subroutine checked_coarray_exception_frame_sync_propagate
+  end subroutine checked_caf_exception_frame_sync_propagate
 
 
-  module subroutine coarray_exception_frame_catch(this, exc, file, line)
-    class(coarray_exception_frame_t), intent(inout) :: this
+  module subroutine caf_exception_frame_catch(this, exc, file, line)
+    class(caf_exception_frame_t), intent(inout) :: this
     type(exception_t), allocatable, intent(out) :: exc
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
     call this%excf_%catch(exc, file, line)
 
-  end subroutine coarray_exception_frame_catch
+  end subroutine caf_exception_frame_catch
 
 
-  module subroutine checked_coarray_exception_frame_catch(this, exc, file, line)
-    class(checked_coarray_exception_frame_t), intent(inout) :: this
+  module subroutine checked_caf_exception_frame_catch(this, exc, file, line)
+    class(checked_caf_exception_frame_t), intent(inout) :: this
     type(exception_t), allocatable, intent(out) :: exc
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
     if (.not. this%excf_%needs_handling()) then
       call stop_("Catching from a coarray exception frame which has not been initialized (missing&
-          & FEXCEPT_COARRAY_INIT_FRAME in the called routine?)"&
+          & FEXCEPT_CAF_INIT_FRAME in the called routine?)"&
           & // detail_("detected at", source_location_t(file, line)))
     end if
-    call this%coarray_exception_frame_t%catch(exc, file, line)
+    call this%caf_exception_frame_t%catch(exc, file, line)
 
-  end subroutine checked_coarray_exception_frame_catch
+  end subroutine checked_caf_exception_frame_catch
 
 
-  module subroutine coarray_exception_frame_propagate_to_serial(this, upstream, file, line)
-    class(coarray_exception_frame_t), intent(inout) :: this
+  module subroutine caf_exception_frame_propagate_to_serial(this, upstream, file, line)
+    class(caf_exception_frame_t), intent(inout) :: this
     class(exception_frame_t), intent(inout) :: upstream
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
     call this%excf_%propagate(upstream, file, line)
 
-  end subroutine coarray_exception_frame_propagate_to_serial
+  end subroutine caf_exception_frame_propagate_to_serial
 
 
-  module subroutine checked_coarray_exception_frame_propagate_to_serial(this, upstream, file, line)
-    class(checked_coarray_exception_frame_t), intent(inout) :: this
+  module subroutine checked_caf_exception_frame_propagate_to_serial(this, upstream, file, line)
+    class(checked_caf_exception_frame_t), intent(inout) :: this
     class(exception_frame_t), intent(inout) :: upstream
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
     call check_propagation_(this%excf_, upstream, file, line)
-    call this%coarray_exception_frame_t%propagate_to_serial(upstream, file, line)
+    call this%caf_exception_frame_t%propagate_to_serial(upstream, file, line)
     call upstream%record_propagation(file, line)
 
-  end subroutine checked_coarray_exception_frame_propagate_to_serial
+  end subroutine checked_caf_exception_frame_propagate_to_serial
 
 
-  module subroutine coarray_exception_frame_sync_propagate_from_serial(excf_down, this, file, line)
+  module subroutine caf_exception_frame_sync_propagate_from_serial(excf_down, this, file, line)
     class(exception_frame_t), intent(inout) :: excf_down
-    class(coarray_exception_frame_t), intent(inout) :: this
+    class(caf_exception_frame_t), intent(inout) :: this
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
@@ -198,11 +198,11 @@ contains
     call excf_down%propagate(this%excf_, file, line)
     call sync_(this, file, line)
 
-  end subroutine coarray_exception_frame_sync_propagate_from_serial
+  end subroutine caf_exception_frame_sync_propagate_from_serial
 
 
-  module subroutine checked_coarray_exception_frame_final(this)
-    type(checked_coarray_exception_frame_t), intent(in) :: this
+  module subroutine checked_caf_exception_frame_final(this)
+    type(checked_caf_exception_frame_t), intent(in) :: this
 
     if (this%excf_%needs_handling()) then
       call stop_("Unhandled coarray exception frame (neither caught nor propagated) went out of&
@@ -211,7 +211,7 @@ contains
           & // exception_detail_(this%excf_))
     end if
 
-  end subroutine checked_coarray_exception_frame_final
+  end subroutine checked_caf_exception_frame_final
 
 
   !! Checks the (wrapped) frames of a propagation from a checked coarray frame
@@ -223,12 +223,12 @@ contains
 
     if (.not. excf_down%needs_handling()) then
       call stop_("Propagating from a coarray exception frame which has not been initialized&
-          & (missing FEXCEPT_COARRAY_INIT_FRAME in the called routine?)"&
+          & (missing FEXCEPT_CAF_INIT_FRAME in the called routine?)"&
           & // detail_("detected at", source_location_t(file, line)))
     end if
     if (.not. excf_up%needs_handling()) then
       call stop_("Propagating into an exception frame which has not been initialized (missing&
-          & FEXCEPT_[COARRAY_]INIT_FRAME in the current routine?)"&
+          & FEXCEPT_[CAF_]INIT_FRAME in the current routine?)"&
           & // detail_("detected at", source_location_t(file, line)))
     end if
     if (excf_up%has_exception()) then
@@ -248,7 +248,7 @@ contains
   !! RETURN in it) and in a team different from the one in which the frame was initialized.
   !!
   subroutine check_current_team_(this, file, line)
-    class(coarray_exception_frame_t), intent(in) :: this
+    class(caf_exception_frame_t), intent(in) :: this
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
@@ -263,7 +263,7 @@ contains
 
   !! Synchronizes the exception status over the current team (which must be the team of the frame)
   subroutine sync_(this, file, line)
-    class(coarray_exception_frame_t), intent(inout) :: this
+    class(caf_exception_frame_t), intent(inout) :: this
     character(*), intent(in) :: file
     integer, intent(in) :: line
 

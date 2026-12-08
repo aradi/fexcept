@@ -14,8 +14,7 @@
 !!
 module mpi_proj_b
   use mpi_f08, only : MPI_Comm
-  use fexcept_mpi, only : mpi_exception_frame_t,&
-      & mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE
+  use fexcept_mpi, only : mpi_exception_frame_t, mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE
   use mpi_proj_a, only : a_raise_on_rank0, a_missing_init, a_sloppy
   implicit none (type, external)
 
