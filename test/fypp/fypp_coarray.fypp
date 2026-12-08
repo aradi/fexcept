@@ -1,0 +1,189 @@
+#! This file is part of FExcept
+#! SPDX-FileCopyrightText: The FExcept authors
+#! SPDX-License-Identifier: BSD-2-Clause-Patent
+
+#:include "fexcept_coarray.fypp"
+
+!> Test cases for the Fypp macros of the coarray exception frames
+!!
+!! Usage: test_fypp_coarray <case>
+!!
+!! In each case, image 1 raises an error. The raising image must obtain its own exception (with the
+!! correct origin), all other images a placeholder. If this is the case on all images, "All images
+!! passed" is printed.
+!!
+module fypp_coarray_cases
+  use iso_fortran_env, only : team_type
+  use fexcept_coarray, only : exception_t, general_error_t, exception_frame_t,&
+      & caf_exception_frame_t, down_frame_t => ${FEXCEPT_FRAME_TYPE}$,&
+      & caf_down_frame_t => ${FEXCEPT_CAF_FRAME_TYPE}$
+  implicit none (type, external)
+
+  private
+  public :: run_case, expected_line
+
+  !> Source line of the exception expected on the raising image
+  integer :: expected_line = 0
+
+contains
+
+
+  !> Runs a given test case
+  subroutine run_case(excf, case)
+
+    !> Upstream exception frame
+    class(caf_exception_frame_t), intent(inout) :: excf
+
+    !> Name of the test case to run
+    character(*), intent(in) :: case
+
+    type(caf_down_frame_t) :: excf_down
+
+    @:FEXCEPT_CAF_INIT_FRAME(excf)
+
+    select case (case)
+    case ("round_trip")
+      ! Error propagated through coarray and serial frames (crossing in both directions)
+      call round_trip(excf_down)
+    case ("sub_team")
+      ! Error raised in a sub-team, propagated after the CHANGE TEAM construct
+      call sub_team(excf_down)
+    case default
+      error stop "Unknown test case"
+    end select
+    @:FEXCEPT_CAF_SYNC_PROPAGATE(excf_down, excf)
+
+  end subroutine run_case
+
+
+  !> Calls a serial routine, which calls a coarray routine raising an error on image 1
+  subroutine round_trip(excf)
+
+    !> Upstream exception frame
+    class(caf_exception_frame_t), intent(inout) :: excf
+
+    type(down_frame_t) :: excf_down
+
+    @:FEXCEPT_CAF_INIT_FRAME(excf)
+    call serial_calling_coarray(excf_down)
+    @:FEXCEPT_CAF_SYNC_PROPAGATE_FROM_SERIAL(excf_down, excf)
+    error stop "round_trip: Passed FEXCEPT_CAF_SYNC_PROPAGATE_FROM_SERIAL"
+
+  end subroutine round_trip
+
+
+  !> Serial routine calling a coarray routine
+  subroutine serial_calling_coarray(excf)
+
+    !> Upstream exception frame
+    class(exception_frame_t), intent(inout) :: excf
+
+    type(caf_down_frame_t) :: excf_down
+
+    @:FEXCEPT_INIT_FRAME(excf)
+    call raise_on_image1(excf_down)
+    @:FEXCEPT_CAF_PROPAGATE_TO_SERIAL(excf_down, excf)
+    error stop "serial_calling_coarray: Passed FEXCEPT_CAF_PROPAGATE_TO_SERIAL"
+
+  end subroutine serial_calling_coarray
+
+
+  !> Raises an error on image 1 of a sub-team containing the odd images
+  subroutine sub_team(excf)
+
+    !> Upstream exception frame
+    class(caf_exception_frame_t), intent(inout) :: excf
+
+    type(caf_down_frame_t) :: excf_down
+    type(team_type) :: team
+
+    @:FEXCEPT_CAF_INIT_FRAME(excf)
+    form team (modulo(this_image() - 1, 2) + 1, team, new_index=(this_image() - 1) / 2 + 1)
+    change team (team)
+      if (team_number() == 1) then
+        call raise_on_image1(excf_down)
+      else
+        call no_raise(excf_down)
+      end if
+    end team
+    @:FEXCEPT_CAF_SYNC_PROPAGATE(excf_down, excf)
+    error stop "sub_team: Passed FEXCEPT_CAF_SYNC_PROPAGATE"
+
+  end subroutine sub_team
+
+
+  !> Raises an error on image 1 of the current team
+  subroutine raise_on_image1(excf)
+
+    !> Upstream exception frame
+    class(caf_exception_frame_t), intent(inout) :: excf
+
+    type(exception_t), allocatable :: exc
+
+    @:FEXCEPT_CAF_INIT_FRAME(excf)
+    if (this_image() == 1) then
+      expected_line = ${_LINE_ + 1}$
+      @:FEXCEPT_CREATE_EXC(exc, general_error_t(message="Error on image 1"))
+    end if
+    @:FEXCEPT_CAF_SYNC_RAISE_EXC(excf, exc)
+    error stop "raise_on_image1: Passed FEXCEPT_CAF_SYNC_RAISE_EXC"
+
+  end subroutine raise_on_image1
+
+
+  !> Does not raise any error
+  subroutine no_raise(excf)
+
+    !> Upstream exception frame
+    class(caf_exception_frame_t), intent(inout) :: excf
+
+    type(exception_t), allocatable :: exc
+
+    @:FEXCEPT_CAF_INIT_FRAME(excf)
+    @:FEXCEPT_CAF_SYNC_RAISE_EXC(excf, exc)
+
+  end subroutine no_raise
+
+end module fypp_coarray_cases
+
+
+!> Runs the test case given as command line argument and checks the result on all images
+program test_fypp_coarray
+  use fexcept_coarray, only : exception_t, peer_request_t, general_error_t,&
+      & caf_down_frame_t => ${FEXCEPT_CAF_FRAME_TYPE}$
+  use fypp_coarray_cases, only : run_case, expected_line
+  implicit none (type, external)
+
+  character(100) :: case
+  type(exception_t), allocatable :: exc
+  integer :: image, all_ok
+  logical :: ok
+
+  image = this_image()
+  call get_command_argument(1, case)
+
+  guard: block
+    type(caf_down_frame_t) :: excf_down
+    call run_case(excf_down, trim(case))
+    @:FEXCEPT_CAF_CATCH(excf_down, exc)
+  end block guard
+
+  ok = allocated(exc)
+  if (ok) then
+    select type (error => exc%error)
+    type is (peer_request_t)
+      ok = image /= 1
+    type is (general_error_t)
+      ok = image == 1 .and. exc%location%line == expected_line
+    class default
+      ok = .false.
+    end select
+  end if
+  if (.not. ok) write(*, "(a, i0, a)") "Image ", image, ": unexpected exception status"
+
+  all_ok = merge(1, 0, ok)
+  call co_min(all_ok)
+  if (image == 1 .and. all_ok == 1) write(*, "(a)") "All images passed"
+  if (all_ok /= 1) error stop 1
+
+end program test_fypp_coarray

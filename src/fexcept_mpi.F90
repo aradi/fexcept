@@ -2,6 +2,12 @@
 ! SPDX-FileCopyrightText: The FExcept authors
 ! SPDX-License-Identifier: BSD-2-Clause-Patent
 
+! MPI and coarray support can not be combined: all programs using FExcept would then become coarray
+! programs, which may start several images per MPI process.
+#if defined(FEXCEPT_WITH_MPI) && defined(FEXCEPT_WITH_COARRAY)
+#error "FExcept: MPI and coarray support can not be enabled at the same time"
+#endif
+
 ! Compiled only if MPI support is requested (the build systems define FEXCEPT_WITH_MPI then)
 #ifdef FEXCEPT_WITH_MPI
 

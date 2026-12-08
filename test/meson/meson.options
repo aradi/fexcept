@@ -4,3 +4,10 @@
 
 option('mpi', type: 'boolean', value: false, description: 'Test the MPI exceptions')
 option('mpi_nprocs', type: 'integer', value: 4, description: 'Number of MPI processes for the tests')
+option('coarray', type: 'boolean', value: false, description: 'Test the coarray exceptions')
+option(
+  'coarray_nimages',
+  type: 'integer',
+  value: 4,
+  description: 'Number of images for the coarray tests',
+)

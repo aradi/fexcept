@@ -4,7 +4,19 @@
 
 option(
   'mpi',
-  type: 'feature',
-  value: 'disabled',
+  type: 'boolean',
+  value: false,
   description: 'Build the MPI exceptions library (fexcept_mpi)',
+)
+option(
+  'coarray',
+  type: 'boolean',
+  value: false,
+  description: 'Build the coarray exceptions library (fexcept_coarray, not combinable with mpi)',
+)
+option(
+  'coarray_flags',
+  type: 'array',
+  value: [],
+  description: 'Compiler flags enabling coarrays, as used by the project using FExcept',
 )

@@ -5,13 +5,15 @@
 
 # Test of the fpm build: builds the examples in fpm projects using FExcept as dependency and runs them.
 #
-# Usage: run_tests.sh [PROFILE] [serial|mpi]
+# Usage: run_tests.sh [PROFILE] [serial|mpi|coarray]
 #
 # PROFILE: fpm profile (debug or release, default: debug). The FExcept debug checks are enabled in
 #   the debug profile.
-# serial|mpi: Whether to test the serial exceptions only or the MPI exceptions as well (default:
-#   serial). The number of MPI processes can be set via the environment variable
-#   FEXCEPT_TEST_MPI_NPROCS (default: 4).
+# serial|mpi|coarray: Whether to test the serial exceptions only or the MPI or coarray exceptions as
+#   well (default: serial). The number of MPI processes can be set via the environment variable
+#   FEXCEPT_TEST_MPI_NPROCS, the number of images via FEXCEPT_TEST_COARRAY_NIMAGES (default: 4).
+#   The compiler is selected via the environment variable FPM_FC (the coarray test supports gfortran
+#   with -fcoarray=shared and ifx).
 #
 # The projects use the FExcept source tree (path dependency). The CI replaces it by a git dependency
 # on the tested commit, as fpm projects using FExcept would do.
@@ -57,6 +59,16 @@ if [[ "${mode}" == "mpi" ]]; then
   fpm build "${fpm_args[@]}"
   run_example simple 'Message: Exception raised for demonstration' "${runner[@]}"
   run_example groups 'Message: Error on rank [0-9]+ of group [0-9]+' "${runner[@]}"
+fi
+
+if [[ "${mode}" == "coarray" ]]; then
+  nimages="${FEXCEPT_TEST_COARRAY_NIMAGES:-4}"
+  export GFORTRAN_NUM_IMAGES="${nimages}" FOR_COARRAY_NUM_IMAGES="${nimages}"
+  export NAGFORTRAN_NUM_IMAGES="${nimages}"
+  cd "${testdir}/coarray"
+  fpm build "${fpm_args[@]}"
+  run_example simple 'Message: Exception raised for demonstration'
+  run_example teams 'Message: Error on image [0-9]+ of team [0-9]+'
 fi
 
 if (( failed )); then

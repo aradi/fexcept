@@ -7,6 +7,11 @@
 # Whether the MPI exceptions (component "mpi", target FExcept::fexcept_mpi) were built
 set(FExcept_WITH_MPI @FEXCEPT_WITH_MPI@)
 
+# Whether the coarray exceptions (component "coarray", target FExcept::fexcept_coarray) were built.
+# In this case, all FExcept targets carry the coarray compile and link flags FExcept was built with,
+# as all code using FExcept must be compiled and linked with them.
+set(FExcept_WITH_COARRAY @FEXCEPT_WITH_COARRAY@)
+
 include(CMakeFindDependencyMacro)
 if (FExcept_WITH_MPI)
   find_dependency(MPI COMPONENTS Fortran)
@@ -20,4 +25,5 @@ set_and_check(FExcept_FYPP_INCLUDE_DIR "@PACKAGE_CMAKE_INSTALL_INCLUDEDIR@")
 # The config file is found case-insensitively (find_package(FExcept), find_package(fexcept), ...).
 # The results of the component lookup must use the package name as passed to find_package().
 set(${CMAKE_FIND_PACKAGE_NAME}_mpi_FOUND ${FExcept_WITH_MPI})
+set(${CMAKE_FIND_PACKAGE_NAME}_coarray_FOUND ${FExcept_WITH_COARRAY})
 check_required_components(${CMAKE_FIND_PACKAGE_NAME})

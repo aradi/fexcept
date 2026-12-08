@@ -20,7 +20,7 @@ FExcept uses the following types (provided by the module `fexcept`):
   - `stop_request_t`: can be used to signal a normal termination.
 
   - `peer_request_t`: placeholder error for an error which occurred on another
-    peer (e.g. on a different MPI rank).
+    peer (e.g. on a different MPI rank or coarray image).
 
 * `exception_t`: an error together with the location where it was raised and
   (in debug mode) its propagation path.

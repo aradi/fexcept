@@ -21,10 +21,27 @@ soversion = meson.project_version().split('.')[0]
 # installed FExcept.
 includedir = meson.current_source_dir() / 'include'
 
+# Coarray support. The FExcept libraries are compiled with the coarray flags of the project using
+# FExcept, which is responsible for compiling and linking all its code (also the code using FExcept)
+# with the same flags. The flags are therefore not part of the FExcept dependencies.
+# The libraries are linked without the coarray runtime: its symbols are resolved when the
+# executable is linked (the runtime may be a static library, e.g. gfortran's libcaf_shmem.a, which
+# can not be linked into shared libraries).
+coarray_args = []
+lib_override_options = []
+with_coarray = get_option('coarray')
+if with_coarray
+  coarray_args = get_option('coarray_flags')
+  lib_override_options = ['b_lundef=false']
+endif
+
 fexcept_lib = library(
   'fexcept',
   'src/fexcept.f90',
+  'src/fexcept_helpers.f90',
   'src/fexcept_impl.f90',
+  fortran_args: coarray_args,
+  override_options: lib_override_options,
   version: meson.project_version(),
   soversion: soversion,
   install: true,
@@ -36,15 +53,28 @@ fexcept_dep = declare_dependency(
 )
 meson.override_dependency('fexcept', fexcept_dep)
 
-mpi_dep = dependency('mpi', language: 'fortran', required: get_option('mpi'))
-if mpi_dep.found()
+with_mpi = get_option('mpi')
+
+# Preprocessor macros signaling the built parallel extensions. They enable the guarded parallel
+# sources and are passed to all of them, so that the sources can reject unsupported
+# combinations of the extensions.
+parallel_args = []
+if with_mpi
+  parallel_args += ['-DFEXCEPT_WITH_MPI']
+endif
+if with_coarray
+  parallel_args += ['-DFEXCEPT_WITH_COARRAY']
+endif
+
+if with_mpi
+  mpi_dep = dependency('mpi', language: 'fortran')
   fexcept_mpi_lib = library(
     'fexcept_mpi',
     'src/fexcept_mpi.F90',
     'src/fexcept_mpi_impl.F90',
     dependencies: [fexcept_dep, mpi_dep],
-    # Enables the MPI sources (guarded, as fpm compiles all sources)
-    fortran_args: ['-DFEXCEPT_WITH_MPI'],
+    override_options: lib_override_options,
+    fortran_args: coarray_args + parallel_args,
     version: meson.project_version(),
     soversion: soversion,
     install: true,
@@ -55,4 +85,24 @@ if mpi_dep.found()
     variables: {'includedir': includedir},
   )
   meson.override_dependency('fexcept_mpi', fexcept_mpi_dep)
+endif
+
+if with_coarray
+  fexcept_coarray_lib = library(
+    'fexcept_coarray',
+    'src/fexcept_coarray.F90',
+    'src/fexcept_coarray_impl.F90',
+    dependencies: fexcept_dep,
+    override_options: lib_override_options,
+    fortran_args: coarray_args + parallel_args,
+    version: meson.project_version(),
+    soversion: soversion,
+    install: true,
+  )
+  fexcept_coarray_dep = declare_dependency(
+    link_with: fexcept_coarray_lib,
+    dependencies: fexcept_dep,
+    variables: {'includedir': includedir},
+  )
+  meson.override_dependency('fexcept_coarray', fexcept_coarray_dep)
 endif

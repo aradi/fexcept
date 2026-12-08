@@ -28,29 +28,46 @@ project(
 
 option(
   FEXCEPT_WITH_MPI
-  "Whether library should be built with MPI support"
+  "Whether to build the MPI exceptions (fexcept_mpi)"
   OFF
 )
 option(
+  FEXCEPT_WITH_COARRAY
+  "Whether to build the coarray exceptions (fexcept_coarray)"
+  OFF
+)
+set(
+  FEXCEPT_COARRAY_FLAGS
+  ""
+  CACHE STRING
+  "Compiler and linker flags enabling coarrays (no defaults, must be set if needed)"
+)
+set(
+  FEXCEPT_COARRAY_LINK_FLAGS
+  ""
+  CACHE STRING
+  "Additional linker flags for coarray programs (e.g. coarray runtime library)"
+)
+option(
   FEXCEPT_BUILD_EXAMPLES
-  "FExcept: Whether to build the examples"
+  "Whether to build the examples"
   ${PROJECT_IS_TOP_LEVEL}
 )
 option(
   FEXCEPT_BUILD_TESTS
-  "FExcept: Whether to build the tests"
+  "Whether to build the tests"
   ${PROJECT_IS_TOP_LEVEL}
 )
 option(
   FEXCEPT_INSTALL
-  "FExcept: Install project"
+  "Install project"
   ${PROJECT_IS_TOP_LEVEL}
 )
 set(
   FEXCEPT_INSTALL_MODULEDIR
   "modules"
   CACHE STRING
-  "FExcept: Sub-directory for installed Fortran module files (relative to CMAKE_INSTALL_LIBDIR)"
+  "Sub-directory for installed Fortran module files (relative to CMAKE_INSTALL_LIBDIR)"
 )
 
 #[=================================================================================================[
@@ -67,6 +84,10 @@ fexcept_setup_build_type("RelWithDebInfo")
 
 if (FEXCEPT_WITH_MPI)
   find_package(MPI REQUIRED COMPONENTS Fortran)
+endif ()
+
+if (FEXCEPT_WITH_COARRAY)
+  fexcept_setup_coarray_flags()
 endif ()
 
 
@@ -93,11 +114,22 @@ endif ()
 if (FEXCEPT_INSTALL)
 
   # pkg-config files
+  if (FEXCEPT_WITH_COARRAY)
+    set(FEXCEPT_COARRAY_FLAGS_PC "${FEXCEPT_COARRAY_FLAGS}")
+    set(FEXCEPT_COARRAY_LINK_FLAGS_PC "${FEXCEPT_COARRAY_LINK_FLAGS}")
+  else ()
+    set(FEXCEPT_COARRAY_FLAGS_PC "")
+    set(FEXCEPT_COARRAY_LINK_FLAGS_PC "")
+  endif ()
   configure_file(cmake/fexcept.pc.in fexcept.pc @ONLY)
   set(pcfiles ${CMAKE_CURRENT_BINARY_DIR}/fexcept.pc)
   if (FEXCEPT_WITH_MPI)
     configure_file(cmake/fexcept_mpi.pc.in fexcept_mpi.pc @ONLY)
     list(APPEND pcfiles ${CMAKE_CURRENT_BINARY_DIR}/fexcept_mpi.pc)
+  endif ()
+  if (FEXCEPT_WITH_COARRAY)
+    configure_file(cmake/fexcept_coarray.pc.in fexcept_coarray.pc @ONLY)
+    list(APPEND pcfiles ${CMAKE_CURRENT_BINARY_DIR}/fexcept_coarray.pc)
   endif ()
   install(
     FILES ${pcfiles}

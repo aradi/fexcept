@@ -9,7 +9,7 @@ set_target_properties(test_mpi_cases PROPERTIES Fortran_MODULE_DIRECTORY "${modu
 target_link_libraries(test_mpi_cases PRIVATE fexcept_mpi)
 target_compile_definitions(test_mpi_cases PRIVATE FEXCEPT_DEBUG=$<CONFIG:Debug>)
 
-set(FEXCEPT_TEST_MPI_NPROCS 4 CACHE STRING "FExcept: Number of MPI processes for the tests")
+set(FEXCEPT_TEST_MPI_NPROCS 4 CACHE STRING "Number of MPI processes for the tests")
 
 set(positive_cases
   no_error
@@ -27,13 +27,14 @@ set(positive_cases
   stop_and_error
   catch_and_reraise
 )
-# Misuse cases that must be detected (only checked in debug mode)
+# Misuse cases that must be detected (only checked in debug mode). The regular expressions match
+# the stop message without the compiler dependent prefix (e.g. "ERROR STOP " for gfortran).
 set(negative_cases
-  "fail_missing_init_frame\;ERROR STOP Propagating from an MPI exception frame which has not been initialized"
-  "fail_unhandled_reuse\;ERROR STOP MPI exception frame which still needs handling passed to a routine"
-  "fail_unhandled\;ERROR STOP Unhandled MPI exception frame .* went out of scope"
-  "fail_pass_upstream\;ERROR STOP MPI exception frame which still needs handling passed to a routine"
-  "fail_serial_missing_init\;ERROR STOP Propagating from an exception frame which has not been initialized"
+  "fail_missing_init_frame\;Propagating from an MPI exception frame which has not been initialized"
+  "fail_unhandled_reuse\;MPI exception frame which still needs handling passed to a routine"
+  "fail_unhandled\;Unhandled MPI exception frame .* went out of scope"
+  "fail_pass_upstream\;MPI exception frame which still needs handling passed to a routine"
+  "fail_serial_missing_init\;Propagating from an exception frame which has not been initialized"
 )
 
 function(fexcept_add_mpi_test case)
@@ -111,8 +112,8 @@ set(mixed_cases
   "no_error\;No exception"
   "error_from_a\;Exception: Error from A @ .*mixed_proj_a.F90"
   "a_sloppy\;No exception"
-  "fail_reuse\;ERROR STOP MPI exception frame which still needs handling passed to a routine"
-  "fail_a_missing_init\;ERROR STOP Propagating from an MPI exception frame which has not been initialized"
+  "fail_reuse\;MPI exception frame which still needs handling passed to a routine"
+  "fail_a_missing_init\;Propagating from an MPI exception frame which has not been initialized"
 )
 foreach (case_and_regex IN LISTS mixed_cases)
   list(GET case_and_regex 0 case)

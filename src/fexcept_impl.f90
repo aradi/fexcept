@@ -7,6 +7,8 @@
 !! The documentation of the (public) procedures is in the parent module fexcept.
 !!
 submodule (fexcept) fexcept_impl
+  use fexcept_helpers, only : serial_frame_kind, check_init_, check_raise_, check_catch_,&
+      & check_propagation_, check_final_
   implicit none (type, external)
 
 contains
@@ -135,17 +137,8 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    type(source_location_t) :: location
-
-    location = source_location_t(file, line)
-    if (this%needs_handling_) then
-      call stop_("Exception frame which still needs handling passed to a routine (not handled&
-          & after a previous call, or upstream frame passed on instead of a local downstream frame)"&
-          & // detail_("detected at", location)&
-          & // detail_("previously initialized at", this%init_location)&
-          & // exception_detail_(this%exc_))
-    end if
-    this%init_location = location
+    call check_init_(this, serial_frame_kind, this%init_location, file, line)
+    this%init_location = source_location_t(file, line)
     call this%exception_frame_t%init(file, line)
 
   end subroutine checked_exception_frame_init
@@ -186,16 +179,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    if (.not. this%needs_handling_) then
-      call stop_("Raising an exception in an exception frame which has not been initialized&
-          & (missing FEXCEPT_INIT_FRAME?)" // detail_("detected at", source_location_t(file, line)))
-    end if
-    if (allocated(this%exc_)) then
-      call stop_("Raising an exception in an exception frame which already contains one"&
-          & // detail_("detected at", source_location_t(file, line))&
-          & // detail_("initialized at", this%init_location)&
-          & // exception_detail_(this%exc_))
-    end if
+    call check_raise_(this, serial_frame_kind, this%init_location, file, line)
     ! Re-raising an exception, which already has a location, is a propagation step
     if (allocated(exc)) then
       if (allocated(exc%location%file)) call record_propagation_(exc, file, line)
@@ -223,19 +207,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    if (.not. this%needs_handling_) then
-      call stop_("Propagating from an exception frame which has not been initialized (missing&
-          & FEXCEPT_INIT_FRAME in the called routine?)" // detail_("detected at", source_location_t(file, line)))
-    end if
-    if (.not. upstream%needs_handling_) then
-      call stop_("Propagating into an exception frame which has not been initialized (missing&
-          & FEXCEPT_INIT_FRAME in the current routine?)" // detail_("detected at", source_location_t(file, line)))
-    end if
-    if (allocated(upstream%exc_)) then
-      call stop_("Propagating exception status would overwrite an already existing one in the&
-          & upstream exception frame" // detail_("detected at", source_location_t(file, line))&
-          & // exception_detail_(upstream%exc_))
-    end if
+    call check_propagation_(this, upstream, serial_frame_kind, file, line)
     call this%exception_frame_t%propagate(upstream, file, line)
     call upstream%record_propagation(file, line)
 
@@ -260,11 +232,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    if (.not. this%needs_handling_) then
-      call stop_("Catching from an exception frame which has not been initialized (missing&
-          & FEXCEPT_INIT_FRAME in the called routine?)"&
-          & // detail_("detected at", source_location_t(file, line)))
-    end if
+    call check_catch_(this, serial_frame_kind, file, line)
     call this%exception_frame_t%catch(exc, file, line)
 
   end subroutine checked_exception_frame_catch
@@ -296,11 +264,7 @@ contains
   module subroutine checked_exception_frame_final(this)
     type(checked_exception_frame_t), intent(in) :: this
 
-    if (this%needs_handling_) then
-      call stop_("Unhandled exception frame (neither caught nor propagated) went out of scope"&
-          & // detail_("initialized at", this%init_location)&
-          & // exception_detail_(this%exc_))
-    end if
+    call check_final_(this, serial_frame_kind, this%init_location)
 
   end subroutine checked_exception_frame_final
 
@@ -319,36 +283,5 @@ contains
     call move_alloc(propinfo, exc%propinfo)
 
   end subroutine record_propagation_
-
-
-  ! Line with a labeled location for diagnostic messages
-  pure function detail_(label, location) result(str)
-    character(*), intent(in) :: label
-    type(source_location_t), intent(in) :: location
-    character(:), allocatable :: str
-
-    str = new_line("a") // label // " " // location%as_string()
-
-  end function detail_
-
-
-  ! Lines describing an exception for diagnostic messages (empty if there is none)
-  pure function exception_detail_(exc) result(str)
-    type(exception_t), allocatable, intent(in) :: exc
-    character(:), allocatable :: str
-
-    str = ""
-    if (allocated(exc)) str = new_line("a") // "contained exception: " // exc%as_string()
-
-  end function exception_detail_
-
-
-  ! Stops the program with a (non-constant) message
-  subroutine stop_(msg)
-    character(*), intent(in) :: msg
-
-    error stop msg
-
-  end subroutine stop_
 
 end submodule fexcept_impl
