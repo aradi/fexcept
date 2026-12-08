@@ -29,6 +29,17 @@ function (fexcept_setup_library target)
 
 endfunction ()
 
+# Preprocessor macros signaling the requested parallel extensions. They enable the guarded parallel
+# sources (as fpm compiles all sources) and are passed to all of them, so that the sources can
+# reject unsupported combinations of the extensions (fpm defines them for all sources as well).
+set(parallel_defines)
+if (FEXCEPT_WITH_MPI)
+  list(APPEND parallel_defines FEXCEPT_WITH_MPI)
+endif ()
+if (FEXCEPT_WITH_COARRAY)
+  list(APPEND parallel_defines FEXCEPT_WITH_COARRAY)
+endif ()
+
 add_library(fexcept)
 target_sources(fexcept PRIVATE fexcept.f90 fexcept_helpers.f90 fexcept_impl.f90)
 if (FEXCEPT_WITH_COARRAY)
@@ -55,8 +66,7 @@ set(install_includes
 if (FEXCEPT_WITH_MPI)
   add_library(fexcept_mpi)
   target_sources(fexcept_mpi PRIVATE fexcept_mpi.F90 fexcept_mpi_impl.F90)
-  # Enables the MPI sources (guarded, as fpm compiles all sources)
-  target_compile_definitions(fexcept_mpi PRIVATE FEXCEPT_WITH_MPI)
+  target_compile_definitions(fexcept_mpi PRIVATE ${parallel_defines})
   target_link_libraries(fexcept_mpi PUBLIC MPI::MPI_Fortran fexcept)
   fexcept_setup_library(fexcept_mpi)
   list(APPEND install_targets fexcept_mpi)
@@ -68,8 +78,7 @@ endif ()
 if (FEXCEPT_WITH_COARRAY)
   add_library(fexcept_coarray)
   target_sources(fexcept_coarray PRIVATE fexcept_coarray.F90 fexcept_coarray_impl.F90)
-  # Enables the coarray sources (guarded, as fpm compiles all sources)
-  target_compile_definitions(fexcept_coarray PRIVATE FEXCEPT_WITH_COARRAY)
+  target_compile_definitions(fexcept_coarray PRIVATE ${parallel_defines})
   target_link_libraries(fexcept_coarray PUBLIC fexcept)
   fexcept_setup_library(fexcept_coarray)
   list(APPEND install_targets fexcept_coarray)

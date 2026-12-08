@@ -28,46 +28,46 @@ project(
 
 option(
   FEXCEPT_WITH_MPI
-  "Whether library should be built with MPI support"
+  "Whether to build the MPI exceptions (fexcept_mpi)"
   OFF
 )
 option(
   FEXCEPT_WITH_COARRAY
-  "Whether library should be built with coarray support"
+  "Whether to build the coarray exceptions (fexcept_coarray)"
   OFF
 )
 set(
   FEXCEPT_COARRAY_FLAGS
   ""
   CACHE STRING
-  "FExcept: Compiler and linker flags enabling coarrays (default: chosen based on the compiler)"
+  "Compiler and linker flags enabling coarrays (no defaults, must be set if needed)"
 )
 set(
   FEXCEPT_COARRAY_LINK_FLAGS
   ""
   CACHE STRING
-  "FExcept: Additional linker flags for coarray programs (e.g. coarray runtime library)"
+  "Additional linker flags for coarray programs (e.g. coarray runtime library)"
 )
 option(
   FEXCEPT_BUILD_EXAMPLES
-  "FExcept: Whether to build the examples"
+  "Whether to build the examples"
   ${PROJECT_IS_TOP_LEVEL}
 )
 option(
   FEXCEPT_BUILD_TESTS
-  "FExcept: Whether to build the tests"
+  "Whether to build the tests"
   ${PROJECT_IS_TOP_LEVEL}
 )
 option(
   FEXCEPT_INSTALL
-  "FExcept: Install project"
+  "Install project"
   ${PROJECT_IS_TOP_LEVEL}
 )
 set(
   FEXCEPT_INSTALL_MODULEDIR
   "modules"
   CACHE STRING
-  "FExcept: Sub-directory for installed Fortran module files (relative to CMAKE_INSTALL_LIBDIR)"
+  "Sub-directory for installed Fortran module files (relative to CMAKE_INSTALL_LIBDIR)"
 )
 
 #[=================================================================================================[

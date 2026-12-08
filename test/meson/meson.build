@@ -9,7 +9,7 @@
 # link it into the subprojects folder (from this directory):
 #
 #   mkdir -p subprojects && ln -s ../../.. subprojects/fexcept
-#   meson setup _build --wrap-mode forcefallback -Dmpi=true -Dcoarray=true
+#   meson setup _build --wrap-mode forcefallback -Dmpi=true   # or -Dcoarray=true (not both)
 #   meson test -C _build
 #
 # (The CI uses a wrap file cloning the tested commit instead, as Meson projects using FExcept do.)
@@ -28,10 +28,24 @@ with_coarray = get_option('coarray')
 # Options must be passed at the first dependency() call of the subproject
 fexcept_options = []
 if with_mpi
-  fexcept_options += ['mpi=enabled']
+  fexcept_options += ['mpi=true']
 endif
 if with_coarray
-  fexcept_options += ['coarray=enabled']
+  # The coarray flags are chosen by the project using FExcept, which must compile and link all its
+  # code with them and pass them to FExcept
+  fc = meson.get_compiler('fortran')
+  if fc.get_id() == 'gcc'
+    coarray_flags = '-fcoarray=shared'
+  elif fc.get_id() in ['intel-llvm', 'intel']
+    coarray_flags = '-coarray=shared'
+  elif fc.get_id() == 'nagfor'
+    coarray_flags = '-coarray'
+  else
+    error('No coarray flags known for the compiler @0@'.format(fc.get_id()))
+  endif
+  add_project_arguments(coarray_flags, language: 'fortran')
+  add_project_link_arguments(coarray_flags, language: 'fortran')
+  fexcept_options += ['coarray=true', 'coarray_flags=' + coarray_flags]
 endif
 fexcept_dep = dependency(
   'fexcept',

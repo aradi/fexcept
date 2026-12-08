@@ -23,12 +23,12 @@ endif ()
 if (FEXCEPT_WITH_COARRAY)
   set(
     FEXCEPT_TEST_COARRAY_NIMAGES 4
-    CACHE STRING "FExcept: Number of images for the coarray tests"
+    CACHE STRING "Number of images for the coarray tests"
   )
   set(
     FEXCEPT_TEST_COARRAY_LAUNCHER ""
     CACHE STRING
-    "FExcept: Launcher for the coarray tests (e.g. 'cafrun;-n;4' for OpenCoarrays, default: none)"
+    "Launcher for the coarray tests (e.g. 'cafrun;-n;4' for OpenCoarrays, default: none)"
   )
 
   # Adds a test running a coarray program

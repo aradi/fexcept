@@ -345,7 +345,9 @@ compiled with and without coarray support can not be mixed. The CMake targets
 and the Meson dependencies of FExcept carry the flags, so that they are applied
 to the code linking against them automatically. With fpm, the flags must be set
 by the project using FExcept (see the
-[README](../README.md#using-fexcept-in-an-fpm-project)).
+[README](../README.md#using-fexcept-in-an-fpm-project)). As all code using FExcept
+becomes coarray code, MPI and coarray support can not be enabled in the same
+FExcept build.
 
 
 ## Rules and limitations

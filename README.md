@@ -164,8 +164,8 @@ FExcept is built and installed with CMake. The relevant options are:
 |--------|---------|---------|
 | `CMAKE_BUILD_TYPE` | `RelWithDebInfo` | `Debug` enables the debug checks in the tests and examples. **Note:** Use `Debug` only when developing FExcept itself. Consumers should use a production build of the library, whether or not they enable the debug checks in their own code. |
 | `FEXCEPT_WITH_MPI`          | `OFF`                      | Builds the MPI exceptions (`fexcept_mpi`)                   |
-| `FEXCEPT_WITH_COARRAY`      | `OFF`                      | Builds the coarray exceptions (`fexcept_coarray`). All FExcept libraries are then compiled with the coarray flags. |
-| `FEXCEPT_COARRAY_FLAGS`     | chosen based on the compiler | Compiler and linker flags enabling coarrays (`-fcoarray=shared` for gfortran 16 or newer, `-coarray=shared` for the Intel compilers, `-coarray` for NAG) |
+| `FEXCEPT_WITH_COARRAY`      | `OFF`                      | Builds the coarray exceptions (`fexcept_coarray`). All FExcept libraries are then compiled with the coarray flags. Can not be combined with `FEXCEPT_WITH_MPI`. |
+| `FEXCEPT_COARRAY_FLAGS`     | empty (no defaults)        | Compiler and linker flags enabling coarrays, which select the coarray runtime (e.g. `-fcoarray=shared` for gfortran 16 or newer, `-coarray=shared` for the Intel compilers, `-coarray` for NAG). Must be set, unless the compiler needs no flags. |
 | `FEXCEPT_COARRAY_LINK_FLAGS` | empty                     | Additional linker flags for coarray programs (e.g. `-lcaf_mpi` for gfortran with OpenCoarrays and `FEXCEPT_COARRAY_FLAGS=-fcoarray=lib`) |
 | `FEXCEPT_BUILD_EXAMPLES`    | `ON` for the top-level project | Builds the examples                                         |
 | `FEXCEPT_BUILD_TESTS`       | `ON` for the top-level project | Builds the tests (MPI and coarray tests only with `FEXCEPT_WITH_MPI` and `FEXCEPT_WITH_COARRAY`) |
@@ -187,11 +187,20 @@ files `fexcept.fpp` and `fexcept.fypp` (and the corresponding `fexcept_mpi.*`
 and `fexcept_coarray.*` files) in `<prefix>/include`, CMake package files and
 pkg-config files.
 
-With coarray support enabled, the configuration checks whether a program using
-coarray teams can be built and run with the coarray flags. As **all code using a
+With coarray support enabled, set the coarray flags explicitly, unless your
+compiler needs none (no defaults are chosen, so that the coarray runtime is
+always selected deliberately), e.g.:
+
+```sh
+cmake -B _build -DFEXCEPT_WITH_COARRAY=ON -DFEXCEPT_COARRAY_FLAGS=-fcoarray=shared ...
+```
+
+The configuration checks whether a program using coarray teams can be built with
+the coarray flags. As **all code using a
 coarray enabled FExcept must be compiled and linked with the same coarray
 flags** (see [Coarray exceptions](docs/coarray.md#building-code-using-coarray-exceptions)),
-build separate FExcept installations for coarray and non-coarray projects.
+build separate FExcept installations for coarray and non-coarray projects. For
+the same reason, MPI and coarray support can not be enabled in the same build.
 
 
 ## Using FExcept
@@ -254,22 +263,25 @@ via a wrap file in `subprojects/`):
 
 ```meson
 fexcept_dep = dependency('fexcept', fallback: ['fexcept', 'fexcept_dep'],
-                         default_options: ['mpi=enabled'])  # only if MPI is needed
+                         default_options: ['mpi=true'])  # only if MPI is needed
 fexcept_mpi_dep = dependency('fexcept_mpi', fallback: ['fexcept', 'fexcept_mpi_dep'])
 ```
 
 or, for the coarray exceptions:
 
 ```meson
+coarray_flags = ['-fcoarray=shared']  # the coarray flags of your project
+add_project_arguments(coarray_flags, language: 'fortran')
+add_project_link_arguments(coarray_flags, language: 'fortran')
 fexcept_dep = dependency('fexcept', fallback: ['fexcept', 'fexcept_dep'],
-                         default_options: ['coarray=enabled'])
+                         default_options: ['coarray=true', 'coarray_flags=' + ','.join(coarray_flags)])
 fexcept_coarray_dep = dependency('fexcept_coarray', fallback: ['fexcept', 'fexcept_coarray_dep'])
 ```
 
 Meson uses an installed FExcept (found via pkg-config) if available, and builds
-the subproject otherwise. The MPI library is built only if the `mpi` option is
-enabled. Pass it with the first `dependency()` call which uses the subproject
-(or set it via `-Dfexcept:mpi=enabled`). The dependencies provide the library,
+the subproject otherwise. The MPI library is built only if the (boolean) `mpi`
+option is set. Pass it with the first `dependency()` call which uses the
+subproject (or set it via `-Dfexcept:mpi=true`). The dependencies provide the library,
 the module files and the directory of the include files, so that
 `#include "fexcept.fpp"` (or `"fexcept_mpi.fpp"`) works in your sources without
 further settings. Define `FEXCEPT_DEBUG=1` (e.g. via `fortran_args`) to compile
@@ -278,13 +290,18 @@ explicitly, it is available as `fexcept_dep.get_variable('includedir')`. When
 using an installed FExcept, `fexcept_mpi` does not contain the MPI flags: add
 `dependency('mpi', language: 'fortran')` to your target as well.
 
-The coarray library is built only if the `coarray` option is enabled. The
-coarray flags are chosen based on the compiler (as for CMake) and can be set via
-the options `coarray_flags` and `coarray_link_flags`. All FExcept dependencies
-then carry the coarray flags, so that all code using FExcept is compiled and
-linked with them. (Meson's built-in `coarray` dependency is not used, as it
-falls back to single-image mode for gfortran and does not support ifx.)
-
+The coarray library is built only if the (boolean) `coarray` option is set.
+Pass the compiler flags your project uses for coarrays via the option
+`coarray_flags`
+(e.g. `-fcoarray=shared` for gfortran, `-coarray=shared` for ifx, `-coarray` for
+NAG; empty only if your compiler needs no flags). FExcept compiles its libraries
+with them, but its dependencies do not carry them: **your project must compile
+and link all its code with the same coarray flags** (e.g. via
+`add_project_arguments()` and `add_project_link_arguments()` as above), and link
+the coarray runtime into the executables (e.g. `-lcaf_mpi` for OpenCoarrays).
+(If you use Meson's built-in `coarray` dependency, note that it falls back to
+single-image mode for gfortran and does not support ifx.) The `mpi` and
+`coarray` options can not be set at the same time.
 
 ### Using FExcept in an fpm project
 
@@ -320,7 +337,8 @@ implicit-external = true
 
 Run MPI programs via `fpm run --runner "mpiexec -n 4"`.
 
-Request the `coarray` feature if you need the coarray exceptions. fpm ignores
+Request the `coarray` feature if you need the coarray exceptions (it can not be
+combined with the `mpi` feature). fpm ignores
 the compiler and linker flags set by dependencies, so your project must set the
 coarray flags itself for all compilers it supports. As `--profile` and
 `--features` can not be combined in fpm, enable the coarray flags via a feature

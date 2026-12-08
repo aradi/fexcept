@@ -9,7 +9,7 @@ set_target_properties(test_mpi_cases PROPERTIES Fortran_MODULE_DIRECTORY "${modu
 target_link_libraries(test_mpi_cases PRIVATE fexcept_mpi)
 target_compile_definitions(test_mpi_cases PRIVATE FEXCEPT_DEBUG=$<CONFIG:Debug>)
 
-set(FEXCEPT_TEST_MPI_NPROCS 4 CACHE STRING "FExcept: Number of MPI processes for the tests")
+set(FEXCEPT_TEST_MPI_NPROCS 4 CACHE STRING "Number of MPI processes for the tests")
 
 set(positive_cases
   no_error
