@@ -153,7 +153,9 @@ preprocessing.
 
 See the documentation about [Serial exceptions](docs/serial.md), [MPI
 exceptions](docs/mpi.md) and [Coarray exceptions](docs/coarray.md) for the
-details.
+details. Code which can be compiled both with and without MPI can use the
+[Optional MPI exceptions](docs/optmpi.md) to avoid preprocessor branches at the
+exception handling statements.
 
 
 ## Building and installing FExcept
@@ -183,8 +185,8 @@ cmake --install _build
 The installation contains the libraries (`fexcept`, and `fexcept_mpi` and
 `fexcept_coarray` if built with MPI and coarray support), the module files (in
 `<libdir>/modules`, adjustable via `FEXCEPT_INSTALL_MODULEDIR`), the include
-files `fexcept.fpp` and `fexcept.fypp` (and the corresponding `fexcept_mpi.*`
-and `fexcept_coarray.*` files) in `<prefix>/include`, CMake package files and
+files `fexcept.*`, `fexcept_mpi.*` and `fexcept_optmpi.*` (and `fexcept_coarray.*`
+if built with coarray support) in `<prefix>/include`, CMake package files and
 pkg-config files.
 
 With coarray support enabled, set the coarray flags explicitly, unless your
@@ -223,6 +225,10 @@ the former):
 ```cmake
 target_link_libraries(my_target PRIVATE FExcept::fexcept_mpi)
 ```
+
+Code using the [optional MPI exceptions](docs/optmpi.md) links against
+`FExcept::fexcept_mpi` if compiled with MPI, and against `FExcept::fexcept`
+otherwise.
 
 The FExcept targets provide the library, the module files and the include
 directory containing the include files to the targets linking against them. In
@@ -366,8 +372,8 @@ Set the number of images via the environment of the coarray runtime (e.g.
 ### Using FExcept with the Fypp preprocessor
 
 Projects using the [Fypp](https://github.com/aradi/fypp) preprocessor can use
-the include files `fexcept.fypp`, `fexcept_mpi.fypp` and `fexcept_coarray.fypp`
-instead of the fpp include files. They provide the same macros and variables as their fpp-based
+the include files `fexcept.fypp`, `fexcept_mpi.fypp`, `fexcept_optmpi.fypp` and
+`fexcept_coarray.fypp` instead of the fpp include files. They provide the same macros and variables as their fpp-based
 counterparts. The debug mode is selected via the Fypp variable `FEXCEPT_DEBUG`
 when preprocessing (e.g. `fypp -DFEXCEPT_DEBUG=1`).
 
@@ -384,9 +390,10 @@ when preprocessing (e.g. `fypp -DFEXCEPT_DEBUG=1`).
   `fexcept_coarray`) module.
 
 * **Preprocessing.** The macros are fpp-style macros provided in the include
-  files `fexcept.fpp` (serial exceptions), `fexcept_mpi.fpp` (MPI exceptions)
-  and `fexcept_coarray.fpp` (coarray exceptions). The latter two include
-  `fexcept.fpp`. All popular Fortran compilers can
+  files `fexcept.fpp` (serial exceptions), `fexcept_mpi.fpp` (MPI exceptions),
+  `fexcept_optmpi.fpp` (optional MPI exceptions) and `fexcept_coarray.fpp`
+  (coarray exceptions). The latter three include `fexcept.fpp`
+  (`fexcept_optmpi.fpp` also includes `fexcept_mpi.fpp`). All popular Fortran compilers can
   handle those macros intrinsically, so no extra preprocessing step is
   necessary. Make sure that your source files are preprocessed: either give
   them the `.F90` (capital F) extension or pass the preprocessor flag of your

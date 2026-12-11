@@ -8,12 +8,13 @@
 set(fypp_debug "$<CONFIG:Debug>")
 
 # Preprocesses a Fypp source file in the current source directory with the FExcept include files.
-# The included files are tracked as dependencies via the dependency file written by Fypp.
+# The included files are tracked as dependencies via the dependency file written by Fypp. Further
+# arguments are passed to Fypp.
 function (fexcept_fypp_preprocess fyppfile f90file)
   set(outfile "${CMAKE_CURRENT_BINARY_DIR}/${f90file}")
   add_custom_command(
     OUTPUT "${outfile}"
-    COMMAND ${FYPP_EXECUTABLE} -I${PROJECT_SOURCE_DIR}/include -DFEXCEPT_DEBUG=${fypp_debug}
+    COMMAND ${FYPP_EXECUTABLE} -I${PROJECT_SOURCE_DIR}/include -DFEXCEPT_DEBUG=${fypp_debug} ${ARGN}
         --depfile=${outfile}.d ${CMAKE_CURRENT_SOURCE_DIR}/${fyppfile} ${outfile}
     MAIN_DEPENDENCY ${CMAKE_CURRENT_SOURCE_DIR}/${fyppfile}
     DEPFILE ${outfile}.d
@@ -78,6 +79,55 @@ if (FEXCEPT_WITH_MPI)
     set_tests_properties(fypp_mpi_${case} PROPERTIES TIMEOUT 30)
   endforeach ()
 endif ()
+
+
+# Optional MPI tests (MPI disabled and, if available, enabled)
+set(optmpi_modes nompi)
+if (FEXCEPT_WITH_MPI)
+  list(APPEND optmpi_modes mpi)
+endif ()
+foreach (mode IN LISTS optmpi_modes)
+  if (mode STREQUAL "mpi")
+    set(with_mpi 1)
+    set(lib fexcept_mpi)
+    set(launcher ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${FEXCEPT_TEST_MPI_NPROCS})
+  else ()
+    set(with_mpi 0)
+    set(lib fexcept)
+    set(launcher)
+  endif ()
+  fexcept_fypp_preprocess(
+    fypp_optmpi.fypp fypp_optmpi_${mode}.f90 -DFEXCEPT_OPTMPI_WITH_MPI=${with_mpi}
+  )
+  add_executable(test_fypp_optmpi_${mode} ${CMAKE_CURRENT_BINARY_DIR}/fypp_optmpi_${mode}.f90)
+  set_target_properties(test_fypp_optmpi_${mode} PROPERTIES
+    Fortran_MODULE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/modules_optmpi_${mode}"
+  )
+  target_link_libraries(test_fypp_optmpi_${mode} PRIVATE ${lib})
+  add_test(
+    NAME fypp_optmpi_${mode}_round_trip
+    COMMAND ${launcher} $<TARGET_FILE:test_fypp_optmpi_${mode}>
+  )
+  set_tests_properties(fypp_optmpi_${mode}_round_trip PROPERTIES TIMEOUT 30)
+  if (mode STREQUAL "nompi")
+    fexcept_set_single_image(fypp_optmpi_${mode}_round_trip)
+  endif ()
+endforeach ()
+
+# The include file must reject a missing or invalid FEXCEPT_OPTMPI_WITH_MPI
+foreach (switch IN ITEMS "" "-DFEXCEPT_OPTMPI_WITH_MPI=2")
+  if (switch)
+    set(name fypp_optmpi_invalid_switch)
+  else ()
+    set(name fypp_optmpi_no_switch)
+  endif ()
+  add_test(
+    NAME ${name}
+    COMMAND ${FYPP_EXECUTABLE} -I${PROJECT_SOURCE_DIR}/include ${switch}
+        ${CMAKE_CURRENT_SOURCE_DIR}/fypp_optmpi.fypp ${CMAKE_CURRENT_BINARY_DIR}/${name}.f90
+  )
+  set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION "FEXCEPT_OPTMPI_WITH_MPI must be defined")
+endforeach ()
 
 
 # Coarray tests

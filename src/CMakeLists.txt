@@ -41,7 +41,11 @@ if (FEXCEPT_WITH_COARRAY)
 endif ()
 
 add_library(fexcept)
-target_sources(fexcept PRIVATE fexcept.f90 fexcept_helpers.f90 fexcept_impl.f90)
+target_sources(
+  fexcept PRIVATE
+  fexcept.f90 fexcept_helpers.f90 fexcept_impl.f90
+  fexcept_optmpi_nompi.f90 fexcept_optmpi_nompi_impl.f90
+)
 if (FEXCEPT_WITH_COARRAY)
   # In a coarray enabled build, all libraries and the code using them must be compiled (Fortran
   # sources only) and linked with the coarray flags, as some compilers (e.g. gfortran) change the
@@ -62,18 +66,18 @@ set(install_targets fexcept)
 set(install_includes
   "${PROJECT_SOURCE_DIR}/include/fexcept.fpp"
   "${PROJECT_SOURCE_DIR}/include/fexcept.fypp"
+  "${PROJECT_SOURCE_DIR}/include/fexcept_mpi.fpp"
+  "${PROJECT_SOURCE_DIR}/include/fexcept_mpi.fypp"
+  "${PROJECT_SOURCE_DIR}/include/fexcept_optmpi.fpp"
+  "${PROJECT_SOURCE_DIR}/include/fexcept_optmpi.fypp"
 )
 if (FEXCEPT_WITH_MPI)
   add_library(fexcept_mpi)
-  target_sources(fexcept_mpi PRIVATE fexcept_mpi.F90 fexcept_mpi_impl.F90)
+  target_sources(fexcept_mpi PRIVATE fexcept_mpi.F90 fexcept_mpi_impl.F90 fexcept_optmpi_mpi.F90)
   target_compile_definitions(fexcept_mpi PRIVATE ${parallel_defines})
   target_link_libraries(fexcept_mpi PUBLIC MPI::MPI_Fortran fexcept)
   fexcept_setup_library(fexcept_mpi)
   list(APPEND install_targets fexcept_mpi)
-  list(APPEND install_includes
-    "${PROJECT_SOURCE_DIR}/include/fexcept_mpi.fpp"
-    "${PROJECT_SOURCE_DIR}/include/fexcept_mpi.fypp"
-  )
 endif ()
 if (FEXCEPT_WITH_COARRAY)
   add_library(fexcept_coarray)

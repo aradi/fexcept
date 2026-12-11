@@ -20,6 +20,8 @@ if (FEXCEPT_WITH_MPI)
   add_subdirectory(mpi)
 endif ()
 
+add_subdirectory(optmpi)
+
 if (FEXCEPT_WITH_COARRAY)
   set(
     FEXCEPT_TEST_COARRAY_NIMAGES 4

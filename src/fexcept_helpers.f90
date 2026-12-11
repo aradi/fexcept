@@ -12,7 +12,7 @@ module fexcept_helpers
   implicit none (type, external)
 
   private
-  public :: frame_kind_t, serial_frame_kind, mpi_frame_kind, caf_frame_kind
+  public :: frame_kind_t, serial_frame_kind, mpi_frame_kind, nompi_frame_kind, caf_frame_kind
   public :: check_init_, check_raise_, check_catch_, check_propagation_, check_final_
   public :: detail_, exception_detail_, stop_
 
@@ -27,7 +27,7 @@ module fexcept_helpers
     character(2) :: article
 
     !> Infix of the frame initialization macro (FEXCEPT_<infix>INIT_FRAME)
-    character(4) :: macro_infix
+    character(7) :: macro_infix
 
   end type frame_kind_t
 
@@ -38,6 +38,10 @@ module fexcept_helpers
   !> MPI exception frames
   type(frame_kind_t), parameter :: mpi_frame_kind =&
       & frame_kind_t("MPI exception frame", "an", "MPI_")
+
+  !> Optional MPI exception frames in builds without MPI
+  type(frame_kind_t), parameter :: nompi_frame_kind =&
+      & frame_kind_t("optional MPI exception frame", "an", "OPTMPI_")
 
   !> Coarray exception frames
   type(frame_kind_t), parameter :: caf_frame_kind =&

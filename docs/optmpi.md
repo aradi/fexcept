@@ -1,0 +1,173 @@
+<!--
+This file is part of FExcept
+SPDX-FileCopyrightText: The FExcept authors
+SPDX-License-Identifier: BSD-2-Clause-Patent
+-->
+
+# Optional MPI exceptions
+
+Optional MPI exceptions are meant for code with optional MPI support, which can
+be compiled both with and without MPI. They avoid preprocessor branches at the
+exception handling statements. Read [MPI exceptions](mpi.md) first, as the
+concepts, macros and rules described there apply here as well.
+
+
+## How it works
+
+The mode is selected by defining `FEXCEPT_OPTMPI_WITH_MPI` as 1 (MPI enabled)
+or 0 (MPI disabled) when preprocessing. The include files stop with an error if
+it is undefined or has any other value.
+
+The frames are provided by two modules, which export the same names:
+
+* `fexcept_optmpi_mpi` (MPI enabled, part of `fexcept_mpi`): the optional MPI
+  frames are the MPI exception frames. They can be passed to code using
+  `fexcept_mpi` directly.
+
+* `fexcept_optmpi_nompi` (MPI disabled, part of `fexcept`): the optional MPI
+  frames are separate types with the interface of the MPI exception frames
+  (without communicator). They carry out the same checks, but do not
+  communicate.
+
+As the optional MPI frames are never serial frames, misuses (e.g. raising an
+error rank-locally via `FEXCEPT_RAISE_ERROR` or passing an optional MPI frame to
+a serial routine) are rejected by the compiler in both modes.
+
+Code compiled with MPI enabled should be linked against `FExcept::fexcept_mpi`,
+code compiled with MPI disabled against `FExcept::fexcept`.
+
+
+## Usage
+
+The macros are provided in the include file `fexcept_optmpi.fpp`, which also
+includes the macros for serial and MPI exceptions (`fexcept.fpp`,
+`fexcept_mpi.fpp`). As the optional MPI frames have the methods of the MPI
+exception frames in both modes, the macros map to their `FEXCEPT_MPI_`
+counterparts (except the initialization), which do not communicate if MPI is
+disabled.
+
+| Macro                                                         | Purpose                                                    |
+|---------------------------------------------------------------|------------------------------------------------------------|
+| `FEXCEPT_OPTMPI_MODULE`                                       | Module providing the frames (`fexcept_optmpi_mpi` or `fexcept_optmpi_nompi`) |
+| `FEXCEPT_OPTMPI_FRAME_TYPE`                                   | Type of the downstream frames (import it as `optmpi_down_frame_t`) |
+| `FEXCEPT_OPTMPI_INIT_FRAME(excf, comm)`                       | Initializes the upstream frame (the communicator is ignored if MPI is disabled) |
+| `FEXCEPT_OPTMPI_SYNC_RAISE_EXC(excf, exc)`                    | See `FEXCEPT_MPI_SYNC_RAISE_EXC`                           |
+| `FEXCEPT_OPTMPI_SYNC_PROPAGATE(excf_down, excf)`              | See `FEXCEPT_MPI_SYNC_PROPAGATE`                           |
+| `FEXCEPT_OPTMPI_SYNC_PROPAGATE_FROM_SERIAL(excf_down, excf)`  | See `FEXCEPT_MPI_SYNC_PROPAGATE_FROM_SERIAL`               |
+| `FEXCEPT_OPTMPI_PROPAGATE_TO_SERIAL(excf_down, excf)`         | See `FEXCEPT_MPI_PROPAGATE_TO_SERIAL`                      |
+| `FEXCEPT_OPTMPI_CATCH(excf_down, exc)`                        | See `FEXCEPT_MPI_CATCH`                                    |
+
+The upstream frame is declared as `class(optmpi_exception_frame_t),
+intent(inout)`. The communicator passed to `FEXCEPT_OPTMPI_INIT_FRAME` may refer
+to entities which only exist if MPI is enabled, but the communicator variable
+itself must exist in both modes (e.g. as a project-defined wrapper type, as
+below).
+
+The following example raises an error on rank 0 and propagates it:
+
+```fortran
+#include "fexcept_optmpi.fpp"
+
+module my_routines
+#if FEXCEPT_OPTMPI_WITH_MPI
+  use mpi_f08, only : MPI_Comm
+#endif
+  use FEXCEPT_OPTMPI_MODULE, only : exception_t, general_error_t, optmpi_exception_frame_t,&
+      & optmpi_down_frame_t => FEXCEPT_OPTMPI_FRAME_TYPE
+  implicit none (type, external)
+
+  !> Communicator wrapper (existing in both modes)
+  type :: comm_t
+#if FEXCEPT_OPTMPI_WITH_MPI
+    type(MPI_Comm) :: comm
+#endif
+    integer :: rank = 0
+  end type comm_t
+
+contains
+
+  subroutine raise_on_rank_zero(excf, comm)
+    class(optmpi_exception_frame_t), intent(inout) :: excf
+    type(comm_t), intent(in) :: comm
+
+    type(exception_t), allocatable :: exc
+
+    FEXCEPT_OPTMPI_INIT_FRAME(excf, comm%comm)
+    if (comm%rank == 0) then
+      FEXCEPT_CREATE_EXC(exc, general_error_t(message="Error on rank 0"))
+    end if
+    FEXCEPT_OPTMPI_SYNC_RAISE_EXC(excf, exc)
+
+  end subroutine raise_on_rank_zero
+
+  subroutine pass_through(excf, comm)
+    class(optmpi_exception_frame_t), intent(inout) :: excf
+    type(comm_t), intent(in) :: comm
+
+    type(optmpi_down_frame_t) :: excf_down
+
+    FEXCEPT_OPTMPI_INIT_FRAME(excf, comm%comm)
+    call raise_on_rank_zero(excf_down, comm)
+    FEXCEPT_OPTMPI_SYNC_PROPAGATE(excf_down, excf)
+
+  end subroutine pass_through
+
+end module my_routines
+```
+
+`use FEXCEPT_OPTMPI_MODULE` saves a preprocessor branch, but code analysis tools
+working on the unpreprocessed source can not resolve it. Alternatively, import
+the entities in a preprocessor branch choosing between `fexcept_optmpi_mpi` and
+`fexcept_optmpi_nompi`. Doing this once in a project-specific wrapper module,
+which all other files use, keeps the number of such branches to one per project.
+(Do not re-export `optmpi_down_frame_t` from it, see the [serial
+exceptions](serial.md#rules-and-limitations).)
+
+
+## Choosing the frame type
+
+The frame type of a routine depends on its behavior in the MPI build, not on
+whether its source is identical in both modes:
+
+| Routine (in the MPI build)                            | Frame                       | Macros             |
+|-------------------------------------------------------|-----------------------------|--------------------|
+| Rank-local (may be called on any subset of the ranks) | `exception_frame_t`         | `FEXCEPT_*`        |
+| Collective                                            | `optmpi_exception_frame_t`  | `FEXCEPT_OPTMPI_*` |
+| Only existing in the MPI build                        | `mpi_exception_frame_t`     | `FEXCEPT_MPI_*`    |
+
+* **Serial routines keep serial frames.** An optional MPI frame would make them
+  collective (deadlock if called on some ranks only), would need a communicator
+  argument and would add unnecessary communication.
+
+* **Collective routines use optional MPI frames**, also if their source contains
+  no preprocessor branches (e.g. because they only call other collective
+  routines). The frame type in the interface documents that they must be called
+  on all ranks.
+
+* **MPI-only code** uses `fexcept_mpi` and `fexcept_mpi.fpp` directly. As
+  `optmpi_exception_frame_t` and `mpi_exception_frame_t` are the same type if
+  MPI is enabled, no conversion is needed between both kinds of code.
+
+Crossing between serial and optional MPI frames works as [crossing between
+serial and MPI frames](mpi.md#crossing-between-serial-and-mpi-frames), using the
+`FEXCEPT_OPTMPI_` macros. The crossing macros must be used in both modes,
+although they do not communicate if MPI is disabled. A collective routine should
+only offer a serial frame in its interface if the interface is fixed (e.g. a
+callback), converting the status of its optional MPI frames via
+`FEXCEPT_OPTMPI_PROPAGATE_TO_SERIAL`. Its documentation must then state that it
+is collective.
+
+
+## Rules and limitations
+
+* **Test both modes.** Builds without MPI can not detect collective operations
+  executed on a subset of the ranks, and never exercise the handling of
+  placeholder exceptions (`peer_request_t`). Build and test both modes, the MPI
+  build with at least two ranks.
+
+* **Diagnostics in the MPI build** refer to the `FEXCEPT_MPI_` counterparts of
+  the macros, as the frames are MPI exception frames then.
+
+* **Fypp.** `fexcept_optmpi.fypp` provides the same macros and variables. The
+  mode is selected via the Fypp variable `FEXCEPT_OPTMPI_WITH_MPI` (e.g. `fypp
+  -DFEXCEPT_OPTMPI_WITH_MPI=1`).
