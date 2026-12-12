@@ -377,6 +377,25 @@ the include files `fexcept.fypp`, `fexcept_mpi.fypp`, `fexcept_optmpi.fypp` and
 counterparts. The debug mode is selected via the Fypp variable `FEXCEPT_DEBUG`
 when preprocessing (e.g. `fypp -DFEXCEPT_DEBUG=1`).
 
+Pass the directory of the include files to Fypp via `-I`. It is available as
+
+* `FExcept_FYPP_INCLUDE_DIR` in CMake (set by `find_package(FExcept)`, and also
+  if FExcept is included via `FetchContent` or `add_subdirectory()`),
+* `pkg-config --variable=includedir fexcept` for an installed FExcept,
+* `fexcept_dep.get_variable('includedir')` in Meson.
+
+For example, in CMake:
+
+```cmake
+add_custom_command(
+  OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/my_code.f90
+  COMMAND fypp -I${FExcept_FYPP_INCLUDE_DIR} -DFEXCEPT_DEBUG=$<CONFIG:Debug>
+      ${CMAKE_CURRENT_SOURCE_DIR}/my_code.fypp ${CMAKE_CURRENT_BINARY_DIR}/my_code.f90
+  MAIN_DEPENDENCY ${CMAKE_CURRENT_SOURCE_DIR}/my_code.fypp
+  VERBATIM
+)
+```
+
 
 ### General remarks on compiling code using FExcept
 
