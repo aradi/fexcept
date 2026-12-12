@@ -15,17 +15,16 @@
 !!
 module mpi_cases
   use mpi_f08
-  use fexcept_mpi, only : exception_t, general_error_t, stop_request_t, peer_request_t,&
-      & exception_frame_t, down_frame_t => FEXCEPT_FRAME_TYPE, mpi_exception_frame_t,&
-      & mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE
+  use fexcept_mpi, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t, exception_t,&
+      & general_error_t, mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE, mpi_exception_frame_t,&
+      & peer_request_t, propagation_info_t, stop_request_t
   implicit none (type, external)
 
   private
-  public :: run_case, exc_kind, raising_rank
-  public :: kinds
+  public :: expectation_t, run_case
 
   !> Kinds of the exception status on a rank (as determined by exc_kind())
-  type :: kind_enum
+  type :: kind_enum_t_
     !> No exception
     integer :: none = 0
     !> Placeholder due to an exception on a peer (peer_request_t)
@@ -34,44 +33,47 @@ module mpi_cases
     integer :: stop = 2
     !> Any other error
     integer :: error = 3
-  end type kind_enum
+  end type kind_enum_t_
 
   !> Enumeration of the exception status kinds
-  type(kind_enum), parameter :: kinds = kind_enum()
+  type(kind_enum_t_), parameter :: kinds = kind_enum_t_()
 
   !> Rank raising the error in the test cases
   integer, parameter :: raising_rank = 0
 
+  !> Group (color) containing the raising rank, if the ranks are split into two groups by
+  !! modulo(rank, 2)
+  integer, parameter :: raising_group = modulo(raising_rank, 2)
+
+  !> Rank of the raising rank within the sub-communicator of raising_group
+  integer, parameter :: raising_group_rank = raising_rank / 2
+
+  !> Expected result of a test case on the actual rank
+  type :: expectation_t
+
+    !> Expected kind of the exception status (component of kinds)
+    integer :: kind = kinds%none
+
+    !> Expected number of recorded propagation steps (negative: not checked)
+    integer :: nsteps = -1
+
+  contains
+
+    !> Checks the caught exception and reports any mismatch
+    procedure :: check => check_expectation
+
+  end type expectation_t
+
 contains
 
 
-  !> Returns the kind of an exception (component of kinds), as determined by the type of its error
-  pure function exc_kind(exc) result(res)
-
-    !> Exception (unallocated if there is none)
-    type(exception_t), allocatable, intent(in) :: exc
-
-    !> Kind of the exception
-    integer :: res
-
-    if (.not. allocated(exc)) then
-      res = kinds%none
-      return
-    end if
-    select type (error => exc%error)
-    class is (peer_request_t)
-      res = kinds%peer
-    class is (stop_request_t)
-      res = kinds%stop
-    class default
-      res = kinds%error
-    end select
-
-  end function exc_kind
+  !-------------------------------------------------------------------------------------------------
+  ! Test driver
+  !-------------------------------------------------------------------------------------------------
 
 
-  !> Runs a given test case, returns the kind of the exception status expected on the actual rank
-  subroutine run_case(excf, comm, case, expected_kind)
+  !> Runs a given test case, returns the result expected on the actual rank
+  subroutine run_case(excf, comm, case, expected)
 
     !> Upstream exception frame
     class(mpi_exception_frame_t), intent(inout) :: excf
@@ -82,160 +84,181 @@ contains
     !> Name of the test case to run
     character(*), intent(in) :: case
 
-    !> Expected kind of the exception status on the actual rank (component of kinds)
-    integer, intent(out) :: expected_kind
+    !> Result expected on the actual rank (default: no exception)
+    type(expectation_t), intent(out) :: expected
 
     type(mpi_down_frame_t) :: excf_down
     integer :: rank
-    logical :: raised_globally, expect_stop
 
     FEXCEPT_MPI_INIT_FRAME(excf, comm)
 
     call MPI_Comm_rank(comm, rank)
-    raised_globally = .true.
-    expect_stop = .false.
 
     select case (case)
 
     case ("no_error")
-      raised_globally = .false.
       call raise_on_rank(excf_down, comm, -1)
 
     case ("single_level")
+      expected%kind = raised_kind(rank, error_rank=raising_rank)
       call raise_on_rank(excf_down, comm, raising_rank)
 
     case ("double_create")
       ! Two exceptions created before synchronization: the first one must be kept
+      expected%kind = raised_kind(rank, error_rank=raising_rank)
       call double_create(excf_down, comm)
 
     case ("two_sync_points")
       ! Error after a first (error-free) synchronization point
+      expected%kind = raised_kind(rank, error_rank=raising_rank)
       call two_sync_points(excf_down, comm)
 
     case ("pass_through")
       ! Error passed up through multiple levels on the same communicator
+      expected%kind = raised_kind(rank, error_rank=raising_rank)
       call pass_through(excf_down, comm, 3)
 
     case ("dup_comm")
       ! Downstream routine uses a duplicate (congruent) communicator
+      expected%kind = raised_kind(rank, error_rank=raising_rank)
       call dup_comm(excf_down, comm)
 
     case ("sub_comm")
       ! Error only on one sub-communicator: it must be propagated to all ranks of the parent
+      expected%kind = raised_kind(rank, error_rank=raising_rank)
       call sub_comm(excf_down, comm)
 
     case ("stop_request")
       ! Stop request on one rank: all others must obtain a placeholder
-      expect_stop = .true.
+      expected%kind = raised_kind(rank, stop_rank=raising_rank)
       call raise_on_rank(excf_down, comm, raising_rank, stop=.true.)
 
     case ("stop_sub_comm")
       ! Stop request only on one sub-communicator: it must be propagated to all ranks of the parent
-      expect_stop = .true.
+      expected%kind = raised_kind(rank, stop_rank=raising_rank)
       call sub_comm(excf_down, comm, stop=.true.)
 
     case ("stop_and_error")
       ! Error and stop request in different groups: each rank must keep its own exception
+      expected%kind = raised_kind(rank, error_rank=raising_rank, stop_rank=raising_rank + 1)
       call stop_and_error(excf_down, comm)
 
     case ("catch_and_reraise")
       ! As stop_and_error, but caught and re-raised, as an error is present on some rank
+      expected%kind = raised_kind(rank, error_rank=raising_rank, stop_rank=raising_rank + 1)
       call catch_and_reraise(excf_down, comm)
 
     case ("serial_callee")
       ! Error raised in a serial routine on one rank only
+      expected%kind = raised_kind(rank, error_rank=raising_rank)
       call serial_callee(excf_down, comm)
 
     case ("serial_callee_some_ranks")
       ! Serial routine raising an error, called on some ranks only
+      expected%kind = raised_kind(rank, error_rank=raising_rank)
       call serial_callee_some_ranks(excf_down, comm)
 
     case ("serial_round_trip")
       ! Error on a sub-communicator, passed through a serial routine to the parent communicator
+      expected%kind = raised_kind(rank, error_rank=raising_rank)
+      ! Propagation steps are recorded by checked frames only
+#if FEXCEPT_DEBUG
+      if (rank == raising_rank) then
+        ! Sync raise, propagation to serial, propagation from serial and final propagation
+        expected%nsteps = 4
+      else if (modulo(rank, 2) == raising_group) then
+        ! Placeholder created at the sync raise in the sub-communicator
+        expected%nsteps = 3
+      else
+        ! Placeholder created at the propagation from serial
+        expected%nsteps = 1
+      end if
+#else
+      expected%nsteps = 0
+#endif
       call serial_round_trip(excf_down, comm)
 
+    ! Misuse cases: no error raised, the misuse must be detected in debug mode
+
     case ("fail_missing_init_frame")
-      ! Called routine does not initialize its upstream exception frame (no error raised)
-      raised_globally = .false.
+      ! Called routine does not initialize its upstream exception frame
       call missing_init_frame(excf_down, comm)
 
     case ("fail_unhandled_reuse")
-      ! Downstream exception frame passed again without having been propagated (no error raised)
-      raised_globally = .false.
+      ! Downstream exception frame passed again without having been propagated
       call raise_on_rank(excf_down, comm, -1)
       call raise_on_rank(excf_down, comm, -1)
 
     case ("fail_unhandled")
-      ! Downstream exception frame goes out of scope without having been handled (no error raised)
-      raised_globally = .false.
+      ! Downstream exception frame goes out of scope without having been handled
       call unhandled(excf_down, comm)
 
     case ("fail_pass_upstream")
-      ! Upstream frame passed on directly instead of a local downstream frame (no error raised)
-      raised_globally = .false.
+      ! Upstream frame passed on directly instead of a local downstream frame
       call pass_upstream(excf_down, comm)
 
     case ("fail_serial_missing_init")
-      ! Serial routine does not initialize its upstream frame (no error raised)
-      raised_globally = .false.
+      ! Serial routine does not initialize its upstream frame
       call serial_missing_init(excf_down, comm)
+
+    case ("fail_upstream_missing_init")
+      ! Routine propagating from a serial frame does not initialize its upstream frame
+      call upstream_missing_init(excf_down, comm)
 
     case default
       error stop "Unknown test case"
 
     end select
 
-    if (.not. raised_globally) then
-      expected_kind = kinds%none
-    else if (rank == raising_rank) then
-      expected_kind = merge(kinds%stop, kinds%error, expect_stop)
-    else if ((case == "stop_and_error" .or. case == "catch_and_reraise")&
-        & .and. rank == raising_rank + 1) then
-      ! Rank requesting the stop in stop_and_error
-      expected_kind = kinds%stop
-    else
-      expected_kind = kinds%peer
-    end if
     FEXCEPT_MPI_SYNC_PROPAGATE(excf_down, excf)
 
   end subroutine run_case
 
 
-  !> Raises an error (or a stop request) on a given rank (nothing if rank is not present in the
-  !! communicator)
-  subroutine raise_on_rank(excf, comm, raiser, stop)
+  !> Checks the exception caught on the actual rank and reports any mismatch
+  subroutine check_expectation(this, exc, comm, failstat)
 
-    !> Upstream exception frame
-    class(mpi_exception_frame_t), intent(inout) :: excf
+    !> Instance
+    class(expectation_t), intent(in) :: this
 
-    !> Communicator over which the exception status must be consistent
+    !> Exception caught at the top level (unallocated if there is none)
+    type(exception_t), allocatable, intent(in) :: exc
+
+    !> Communicator the test case was run on (for reporting the rank)
     type(MPI_Comm), intent(in) :: comm
 
-    !> Rank (within comm) raising the exception (negative: no rank raises)
-    integer, intent(in) :: raiser
+    !> Failure status: 0 if the exception is as expected, 1 otherwise
+    integer, intent(out) :: failstat
 
-    !> Whether a stop request should be raised instead of an error (default: .false.)
-    logical, optional, intent(in) :: stop
+    integer :: rank, kind, nsteps
 
-    type(exception_t), allocatable :: exc
-    integer :: rank
-    logical :: stop_
-
-    FEXCEPT_MPI_INIT_FRAME(excf, comm)
-
-    stop_ = .false.
-    if (present(stop)) stop_ = stop
     call MPI_Comm_rank(comm, rank)
-    if (rank == raiser) then
-      if (stop_) then
-        FEXCEPT_CREATE_EXC(exc, stop_request_t(message="Stop requested on raising rank"))
-      else
-        FEXCEPT_CREATE_EXC(exc, general_error_t(message="Error on raising rank"))
+    kind = exc_kind(exc)
+    failstat = 0
+    if (kind /= this%kind) then
+      failstat = 1
+      write(*, "(a, i0, a, i0, a, i0)") "Rank ", rank, ": unexpected exception kind ", kind,&
+          & " instead of ", this%kind
+    end if
+
+    if (this%nsteps >= 0) then
+      nsteps = 0
+      if (allocated(exc)) then
+        if (allocated(exc%propinfo)) nsteps = count_steps(exc%propinfo)
+      end if
+      if (nsteps /= this%nsteps) then
+        failstat = 1
+        write(*, "(a, i0, a, i0, a, i0)") "Rank ", rank, ": unexpected number of propagation&
+            & steps ", nsteps, " instead of ", this%nsteps
       end if
     end if
-    FEXCEPT_MPI_SYNC_RAISE_EXC(excf, exc)
 
-  end subroutine raise_on_rank
+  end subroutine check_expectation
+
+
+  !-------------------------------------------------------------------------------------------------
+  ! Test cases
+  !-------------------------------------------------------------------------------------------------
 
 
   !> Creates two exceptions before synchronizing; the first one must be kept
@@ -365,8 +388,8 @@ contains
     color = modulo(rank, 2)
     call MPI_Comm_split(comm, color, rank, subcomm)
     ! Only the group containing the raising rank raises
-    if (color == modulo(raising_rank, 2)) then
-      call raise_on_rank(excf_down, subcomm, raising_rank / 2, stop=stop)
+    if (color == raising_group) then
+      call raise_on_rank(excf_down, subcomm, raising_group_rank, stop=stop)
     else
       call raise_on_rank(excf_down, subcomm, -1)
     end if
@@ -418,8 +441,8 @@ contains
 
   !> Catches the exceptions of stop_and_error and re-raises them, if any of them is an error
   !!
-  !! The kinds of the caught exceptions differ from rank to rank, so the decision whether to re-raise
-  !! is based on a reduction over all ranks, in order to be the same everywhere.
+  !! The kinds of the caught exceptions differ from rank to rank, so the decision whether to
+  !! re-raise is based on a reduction over all ranks, in order to be the same everywhere.
   !!
   subroutine catch_and_reraise(excf, comm)
 
@@ -431,15 +454,15 @@ contains
 
     type(mpi_down_frame_t) :: excf_down
     type(exception_t), allocatable :: exc
-    logical :: has_error_local, has_error_global
+    integer :: failstat
 
     FEXCEPT_MPI_INIT_FRAME(excf, comm)
 
     call stop_and_error(excf_down, comm)
     FEXCEPT_MPI_CATCH(excf_down, exc)
-    has_error_local = exc_kind(exc) == kinds%error
-    call MPI_Allreduce(has_error_local, has_error_global, 1, MPI_LOGICAL, MPI_LOR, comm)
-    if (has_error_global) then
+    failstat = merge(1, 0, exc_kind(exc) == kinds%error)
+    call MPI_Allreduce(MPI_IN_PLACE, failstat, 1, MPI_INTEGER, MPI_MAX, comm)
+    if (failstat /= 0) then
       FEXCEPT_MPI_SYNC_RAISE_EXC(excf, exc)
       error stop "catch_and_reraise: Passed FEXCEPT_MPI_SYNC_RAISE_EXC"
     end if
@@ -516,8 +539,8 @@ contains
     color = modulo(rank, 2)
     call MPI_Comm_split(comm, color, rank, subcomm)
     ! Only the group containing the raising rank raises
-    if (color == modulo(raising_rank, 2)) then
-      raiser = raising_rank / 2
+    if (color == raising_group) then
+      raiser = raising_group_rank
     else
       raiser = -1
     end if
@@ -530,44 +553,9 @@ contains
   end subroutine serial_round_trip
 
 
-  !> Serial routine (e.g. a callback with a fixed interface) calling an MPI-aware routine
-  subroutine serial_calling_mpi(excf, comm, raiser)
-
-    !> Upstream exception frame
-    class(exception_frame_t), intent(inout) :: excf
-
-    !> Communicator over which the exception status must be consistent
-    type(MPI_Comm), intent(in) :: comm
-
-    !> Rank (within comm) raising the exception (negative: no rank raises)
-    integer, intent(in) :: raiser
-
-    type(mpi_down_frame_t) :: excf_down
-
-    FEXCEPT_INIT_FRAME(excf)
-
-    call raise_on_rank(excf_down, comm, raiser)
-    FEXCEPT_MPI_PROPAGATE_TO_SERIAL(excf_down, excf)
-    if (raiser >= 0) error stop "serial_calling_mpi: Passed FEXCEPT_MPI_PROPAGATE_TO_SERIAL"
-
-  end subroutine serial_calling_mpi
-
-
-  !> Serial routine raising an error on demand
-  subroutine serial_raise(excf, raise)
-
-    !> Upstream exception frame
-    class(exception_frame_t), intent(inout) :: excf
-
-    !> Whether an error should be raised
-    logical, intent(in) :: raise
-
-    FEXCEPT_INIT_FRAME(excf)
-    if (raise) then
-      FEXCEPT_RAISE_ERROR(excf, general_error_t(message="Error in serial routine"))
-    end if
-
-  end subroutine serial_raise
+  !-------------------------------------------------------------------------------------------------
+  ! Misuse cases
+  !-------------------------------------------------------------------------------------------------
 
 
   !> Misuse: upstream exception frame not initialized
@@ -635,6 +623,161 @@ contains
   end subroutine serial_missing_init
 
 
+  !> Misuse: upstream frame not initialized before propagating from a serial frame into it
+  subroutine upstream_missing_init(excf, comm)
+
+    !> Upstream exception frame (intentionally not initialized)
+    class(mpi_exception_frame_t), intent(inout) :: excf
+
+    !> Communicator over which the exception status must be consistent
+    type(MPI_Comm), intent(in) :: comm
+
+    type(down_frame_t) :: excf_down
+
+    ! Missing: FEXCEPT_MPI_INIT_FRAME(excf, comm)
+    call serial_raise(excf_down, .false.)
+    FEXCEPT_MPI_SYNC_PROPAGATE_FROM_SERIAL(excf_down, excf)
+
+  end subroutine upstream_missing_init
+
+
+  !-------------------------------------------------------------------------------------------------
+  ! Helpers
+  !-------------------------------------------------------------------------------------------------
+
+
+  !> Returns the kind of an exception (component of kinds), as determined by the type of its error
+  pure function exc_kind(exc) result(res)
+
+    !> Exception (unallocated if there is none)
+    type(exception_t), allocatable, intent(in) :: exc
+
+    !> Kind of the exception
+    integer :: res
+
+    if (.not. allocated(exc)) then
+      res = kinds%none
+      return
+    end if
+    select type (error => exc%error)
+    class is (peer_request_t)
+      res = kinds%peer
+    class is (stop_request_t)
+      res = kinds%stop
+    class default
+      res = kinds%error
+    end select
+
+  end function exc_kind
+
+
+  !> Returns the kind of the exception status expected on a given rank
+  !!
+  !! The ranks raising an error or a stop request keep their own exceptions, all other ranks obtain
+  !! a placeholder.
+  !!
+  pure function raised_kind(rank, error_rank, stop_rank) result(res)
+
+    !> Rank for which the kind should be returned
+    integer, intent(in) :: rank
+
+    !> Rank raising an error (default: none)
+    integer, optional, intent(in) :: error_rank
+
+    !> Rank raising a stop request (default: none)
+    integer, optional, intent(in) :: stop_rank
+
+    !> Expected kind of the exception status (component of kinds)
+    integer :: res
+
+    res = kinds%peer
+    if (present(error_rank)) then
+      if (rank == error_rank) res = kinds%error
+    end if
+    if (present(stop_rank)) then
+      if (rank == stop_rank) res = kinds%stop
+    end if
+
+  end function raised_kind
+
+
+  !> Raises an error (or a stop request) on a given rank (nothing if rank is not present in the
+  !! communicator)
+  subroutine raise_on_rank(excf, comm, raiser, stop)
+
+    !> Upstream exception frame
+    class(mpi_exception_frame_t), intent(inout) :: excf
+
+    !> Communicator over which the exception status must be consistent
+    type(MPI_Comm), intent(in) :: comm
+
+    !> Rank (within comm) raising the exception (negative: no rank raises)
+    integer, intent(in) :: raiser
+
+    !> Whether a stop request should be raised instead of an error (default: .false.)
+    logical, optional, intent(in) :: stop
+
+    type(exception_t), allocatable :: exc
+    integer :: rank
+    logical :: stop_
+
+    FEXCEPT_MPI_INIT_FRAME(excf, comm)
+
+    stop_ = .false.
+    if (present(stop)) stop_ = stop
+    call MPI_Comm_rank(comm, rank)
+    if (rank == raiser) then
+      if (stop_) then
+        FEXCEPT_CREATE_EXC(exc, stop_request_t(message="Stop requested on raising rank"))
+      else
+        FEXCEPT_CREATE_EXC(exc, general_error_t(message="Error on raising rank"))
+      end if
+    end if
+    FEXCEPT_MPI_SYNC_RAISE_EXC(excf, exc)
+
+  end subroutine raise_on_rank
+
+
+  !> Serial routine (e.g. a callback with a fixed interface) calling an MPI-aware routine
+  subroutine serial_calling_mpi(excf, comm, raiser)
+
+    !> Upstream exception frame
+    class(exception_frame_t), intent(inout) :: excf
+
+    !> Communicator over which the exception status must be consistent
+    type(MPI_Comm), intent(in) :: comm
+
+    !> Rank (within comm) raising the exception (negative: no rank raises)
+    integer, intent(in) :: raiser
+
+    type(mpi_down_frame_t) :: excf_down
+
+    FEXCEPT_INIT_FRAME(excf)
+
+    call raise_on_rank(excf_down, comm, raiser)
+    FEXCEPT_MPI_PROPAGATE_TO_SERIAL(excf_down, excf)
+    if (raiser >= 0) error stop "serial_calling_mpi: Passed FEXCEPT_MPI_PROPAGATE_TO_SERIAL"
+
+  end subroutine serial_calling_mpi
+
+
+  !> Serial routine raising an error on demand
+  subroutine serial_raise(excf, raise)
+
+    !> Upstream exception frame
+    class(exception_frame_t), intent(inout) :: excf
+
+    !> Whether an error should be raised
+    logical, intent(in) :: raise
+
+    FEXCEPT_INIT_FRAME(excf)
+    if (raise) then
+      FEXCEPT_RAISE_ERROR(excf, general_error_t(message="Error in serial routine"))
+    end if
+
+  end subroutine serial_raise
+
+
   !> Serial routine missing the initialization of its upstream frame
   subroutine serial_no_init(excf)
 
@@ -642,84 +785,6 @@ contains
     class(exception_frame_t), intent(inout) :: excf
 
   end subroutine serial_no_init
-
-end module mpi_cases
-
-
-!> Runs the MPI test case given as command line argument and checks the result on all ranks
-program test_mpi_cases
-  use mpi_f08
-  use fexcept_mpi, only : exception_t, propagation_info_t,&
-      & mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE
-  use mpi_cases, only : run_case, exc_kind, raising_rank
-  implicit none (type, external)
-
-  character(100) :: case
-  type(exception_t), allocatable :: exc
-  integer :: rank, expected_kind, own_kind, expected_steps
-  logical :: ok, all_ok
-
-  call MPI_Init()
-  call MPI_Comm_rank(MPI_COMM_WORLD, rank)
-  call get_command_argument(1, case)
-
-  guard: block
-    type(mpi_down_frame_t) :: excf_down
-    call run_case(excf_down, MPI_COMM_WORLD, trim(case), expected_kind)
-    FEXCEPT_MPI_CATCH(excf_down, exc)
-  end block guard
-
-  ! Kind of the own exception
-  own_kind = exc_kind(exc)
-  ok = own_kind == expected_kind
-  if (.not. ok) write(*, "(a, i0, a, i0, a, i0)") "Rank ", rank, ": unexpected exception kind ",&
-      & own_kind, " instead of ", expected_kind
-
-  ! Number of recorded propagation steps (recorded by checked frames only)
-  if (case == "serial_round_trip" .and. allocated(exc)) then
-#if FEXCEPT_DEBUG
-    if (rank == raising_rank) then
-      ! Sync raise, propagation to serial, propagation from serial and final propagation
-      expected_steps = 4
-    else if (modulo(rank, 2) == modulo(raising_rank, 2)) then
-      ! Placeholder created at the sync raise in the sub-communicator
-      expected_steps = 3
-    else
-      ! Placeholder created at the propagation from serial
-      expected_steps = 1
-    end if
-#else
-    expected_steps = 0
-#endif
-    if (num_steps(exc) /= expected_steps) then
-      ok = .false.
-      write(*, "(a, i0, a, i0, a, i0)") "Rank ", rank, ": unexpected number of propagation steps ",&
-          & num_steps(exc), " instead of ", expected_steps
-    end if
-  end if
-
-  ! The test passes only if the result was as expected on all ranks
-  call MPI_Allreduce(ok, all_ok, 1, MPI_LOGICAL, MPI_LAND, MPI_COMM_WORLD)
-
-  call MPI_Finalize()
-  if (.not. all_ok) error stop 1
-
-contains
-
-
-  !> Number of recorded propagation steps of an exception
-  function num_steps(exc) result(nsteps)
-
-    !> Exception
-    type(exception_t), intent(in) :: exc
-
-    !> Number of propagation steps
-    integer :: nsteps
-
-    nsteps = 0
-    if (allocated(exc%propinfo)) nsteps = count_steps(exc%propinfo)
-
-  end function num_steps
 
 
   !> Counts the propagation records starting with a given one
@@ -738,5 +803,36 @@ contains
     end if
 
   end function count_steps
+
+end module mpi_cases
+
+
+!> Runs the MPI test case given as command line argument and checks the result on all ranks
+program test_mpi_cases
+  use mpi_f08
+  use fexcept_mpi, only : exception_t, mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE
+  use mpi_cases, only : expectation_t, run_case
+  implicit none (type, external)
+
+  character(100) :: case
+  type(exception_t), allocatable :: exc
+  type(expectation_t) :: expected
+  integer :: failstat
+
+  call MPI_Init()
+  call get_command_argument(1, case)
+
+  excf_guard: block
+    type(mpi_down_frame_t) :: excf_down
+    call run_case(excf_down, MPI_COMM_WORLD, trim(case), expected)
+    FEXCEPT_MPI_CATCH(excf_down, exc)
+  end block excf_guard
+
+  ! The test passes only if the result was as expected on all ranks (failure status 0 everywhere)
+  call expected%check(exc, MPI_COMM_WORLD, failstat)
+  call MPI_Allreduce(MPI_IN_PLACE, failstat, 1, MPI_INTEGER, MPI_MAX, MPI_COMM_WORLD)
+
+  call MPI_Finalize()
+  if (failstat /= 0) error stop 1
 
 end program test_mpi_cases

@@ -2,15 +2,17 @@
 ! SPDX-FileCopyrightText: The FExcept authors
 ! SPDX-License-Identifier: BSD-2-Clause-Patent
 
-#ifndef _FEXCEPT_OPTMPI_FPP_
-#define _FEXCEPT_OPTMPI_FPP_
+#ifndef FEXCEPT_OPTMPI_FPP_
+#define FEXCEPT_OPTMPI_FPP_
 
-! Macros for code, in which the MPI parallelism is optional (enabled at compile time via
-! FEXCEPT_OPTMPI_WITH_MPI = 0 or 1). The optional MPI frames are provided by the modules
-! fexcept_optmpi_mpi (MPI enabled) and fexcept_optmpi_nompi (MPI disabled), which export the same
-! names. As the optional MPI frames have the methods of the MPI exception frames in both modes, the
-! macros map to the MPI macros (only the initialization differs). Includes the macros for the
-! serial and the MPI exception frames (fexcept.fpp, fexcept_mpi.fpp).
+! Macros for code with optional MPI support, i.e. where the same source can be compiled with or
+! without MPI (usually implemented via preprocessor branches in the code). When building the code,
+! define the preprocessor macro FEXCEPT_OPTMPI_WITH_MPI as 0 or 1 to select the mode, and use the
+! FEXCEPT_OPTMPI_* macros to handle the optional MPI exception frames. FEXCEPT_OPTMPI_MODULE expands
+! to the name of the FExcept module to import, FEXCEPT_OPTMPI_FRAME_TYPE to the type of the
+! downstream exception frames. The communicator passed to FEXCEPT_OPTMPI_INIT_FRAME is ignored if
+! MPI is disabled. Includes the macros for the serial and the MPI exception frames (fexcept.fpp,
+! fexcept_mpi.fpp).
 !
 ! Note: the SYNC macros are collective operations if MPI is enabled. Calling them on a subset of the
 ! ranks deadlocks, which builds without MPI do not detect.

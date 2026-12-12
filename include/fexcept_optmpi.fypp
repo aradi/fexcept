@@ -2,24 +2,36 @@
 #! SPDX-FileCopyrightText: The FExcept authors
 #! SPDX-License-Identifier: BSD-2-Clause-Patent
 
-#! Macros for code, in which the MPI parallelism is optional (enabled at compile time via
-#! FEXCEPT_OPTMPI_WITH_MPI = 0 or 1) for the Fypp preprocessor
+#! Macros for code with optional MPI support for the Fypp preprocessor
 #!
-#! Fypp counterpart of fexcept_optmpi.fpp, providing the same macros and variables. Includes the
-#! macros for the serial and the MPI exception frames (fexcept.fypp, fexcept_mpi.fypp).
+#! Fypp counterpart of fexcept_optmpi.fpp, providing the same macros and variables. The same source
+#! can be compiled with or without MPI (usually implemented via preprocessor branches in the code).
+#! When preprocessing the code, set the Fypp variable FEXCEPT_OPTMPI_WITH_MPI to 0 or 1 to select
+#! the mode, and use the FEXCEPT_OPTMPI_* macros to handle the optional MPI exception frames.
+#! FEXCEPT_OPTMPI_MODULE contains the name of the FExcept module to import,
+#! FEXCEPT_OPTMPI_FRAME_TYPE the type of the downstream exception frames. The communicator passed
+#! to FEXCEPT_OPTMPI_INIT_FRAME is ignored if MPI is disabled. Includes the macros for the serial
+#! and the MPI exception frames (fexcept.fypp, fexcept_mpi.fypp).
+#!
+#! Note: the SYNC macros are collective operations if MPI is enabled. Calling them on a subset of
+#! the ranks deadlocks, which builds without MPI do not detect.
 #!
 #:mute
 #:include "fexcept_mpi.fypp"
 
-#:if not defined('FEXCEPT_OPTMPI_FYPP_INCLUDED_')
-#:set FEXCEPT_OPTMPI_FYPP_INCLUDED_ = True
+#:if not defined('FEXCEPT_OPTMPI_FYPP_')
+#:set FEXCEPT_OPTMPI_FYPP_ = True
 
 #:if not defined('FEXCEPT_OPTMPI_WITH_MPI') or FEXCEPT_OPTMPI_WITH_MPI not in (0, 1)
   #:stop 'FExcept: FEXCEPT_OPTMPI_WITH_MPI must be defined as 0 or 1'
 #:endif
 
 #! Module providing the optional MPI frames
-#:set FEXCEPT_OPTMPI_MODULE = 'fexcept_optmpi_mpi' if FEXCEPT_OPTMPI_WITH_MPI else 'fexcept_optmpi_nompi'
+#:if FEXCEPT_OPTMPI_WITH_MPI
+  #:set FEXCEPT_OPTMPI_MODULE = 'fexcept_optmpi_mpi'
+#:else
+  #:set FEXCEPT_OPTMPI_MODULE = 'fexcept_optmpi_nompi'
+#:endif
 
 #! Type of the locally declared (downstream) optional MPI exception frames
 #:if FEXCEPT_DEBUG_MODE

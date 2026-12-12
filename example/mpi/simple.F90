@@ -1,5 +1,5 @@
-! Licensed under the BSD Zero Clause License:
-! may be freely copied, modified and used without attribution.
+! Licensed under the BSD Zero Clause License
+! May be freely copied, modified and used without attribution.
 ! SPDX-FileCopyrightText: The FExcept authors
 ! SPDX-License-Identifier: 0BSD
 
@@ -7,18 +7,17 @@
 
 !> Demonstrates the basic usage of MPI exceptions
 !!
-!! The even ranks raise an exception, the odd ones obtain a placeholder. Run it with at least 2
-!! processes, e.g. mpirun -np 2 example_mpi_simple
+!! The even ranks raise an exception, the odd ones automatically obtain a placeholder. Run it with
+!! at least 2 processes.
 !!
 program example_mpi_simple
   use mpi_f08
-  use fexcept_mpi, only : exception_t, error_t, general_error_t, mpi_exception_frame_t,&
-      & mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE
+  use fexcept_mpi, only : error_t, exception_t, general_error_t,&
+      & mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE, mpi_exception_frame_t
   implicit none (type, external)
 
   type(MPI_Comm) :: comm
   type(exception_t), allocatable :: exc
-  character(1024) :: buffer
 
   call mpi_init()
   comm = MPI_COMM_WORLD
@@ -27,21 +26,19 @@ program example_mpi_simple
   ! finishes. This makes sure that you get an error (in DEBUG mode) if the frame was not checked for
   ! an exception. The error occurs independently of whether the frame actually contained
   ! an exception or not.
-  guard: block
+  excf_guard: block
     type(mpi_down_frame_t) :: excf_down
     call main(excf_down, comm)
     FEXCEPT_MPI_CATCH(excf_down, exc)
-  end block guard
+  end block excf_guard
 
   if (allocated(exc)) then
     call write_rank_message(comm, "Exception occurred: ")
     call write_rank_message(comm, "Message: " // exc%error%as_string())
-    write(buffer, "(2a)") "Location: ", exc%location%as_string()
-    call write_rank_message(comm, trim(buffer))
+    call write_rank_message(comm, "Location: " // exc%location%as_string())
   end if
 
   call mpi_finalize()
-
   if (allocated(exc)) stop 1, quiet=.true.
 
 contains
@@ -135,7 +132,7 @@ contains
     counter = counter + 1
     call MPI_Comm_rank(comm, rank)
     write(*, "(i2.2, a, i3.3, 2a)") rank, ".", counter, "| ", msg
-  
+
   end subroutine write_rank_message
 
 end program example_mpi_simple

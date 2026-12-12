@@ -12,4 +12,4 @@ build
 _build
 
 # Subprojects of the Meson test (FExcept itself is linked or cloned in there)
-test/meson/subprojects
+test/integration/meson/subprojects

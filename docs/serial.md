@@ -96,7 +96,7 @@ the declarations themselves need no macro:
 #include "fexcept.fpp"
 
 module my_routines
-  use fexcept, only : exception_frame_t, down_frame_t => FEXCEPT_FRAME_TYPE, general_error_t
+  use fexcept, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t, general_error_t
   implicit none (type, external)
 
   private
@@ -146,7 +146,7 @@ At the top level, the exception is caught and reported:
 #include "fexcept.fpp"
 
 program main
-  use fexcept, only : exception_t, exception_frame_t, down_frame_t => FEXCEPT_FRAME_TYPE
+  use fexcept, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t, exception_t
   use my_routines, only : pass_through
   implicit none (type, external)
 
@@ -154,11 +154,11 @@ program main
 
   ! The BLOCK ensures that the exception frame is finalized (and checked) before
   ! the program ends
-  guard: block
+  excf_guard: block
     type(down_frame_t) :: excf_down
     call pass_through(excf_down)
     FEXCEPT_CATCH(excf_down, exc)
-  end block guard
+  end block excf_guard
 
   if (allocated(exc)) then
     write(*, "(2a)") "Error: ", exc%error%as_string()
@@ -214,18 +214,18 @@ the following main program:
 #include "fexcept.fpp"
 
 program main
-  use fexcept, only : exception_t, exception_frame_t, stop_request_t,&
-      & down_frame_t => FEXCEPT_FRAME_TYPE
+  use fexcept, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t, exception_t,&
+      & stop_request_t
   use my_routines, only : pass_through
   implicit none (type, external)
 
   type(exception_t), allocatable :: exc
 
-  guard: block
+  excf_guard: block
     type(down_frame_t) :: excf_down
     call pass_through(excf_down)
     FEXCEPT_CATCH(excf_down, exc)
-  end block guard
+  end block excf_guard
 
   if (allocated(exc)) then
     select type (error => exc%error)

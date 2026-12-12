@@ -2,18 +2,18 @@
 ! SPDX-FileCopyrightText: The FExcept authors
 ! SPDX-License-Identifier: BSD-2-Clause-Patent
 
-#ifndef _FEXCEPT_COARRAY_FPP_
-#define _FEXCEPT_COARRAY_FPP_
+#ifndef FEXCEPT_COARRAY_FPP_
+#define FEXCEPT_COARRAY_FPP_
 
 ! Macros for the coarray exception frames (module fexcept_coarray). The macro names start with
 ! FEXCEPT_CAF_ (CAF: Coarray Fortran). Includes the macros for the serial exception frames
-! (fexcept.fpp), so that coarray code only needs to include this file, also when crossing between
+! (fexcept.fpp), so that coarray codes only need to include this file, also when crossing between
 ! serial and coarray frames.
 !
 ! A coarray exception frame is associated with the team which is current at its initialization. The
 ! macros which may return (all except FEXCEPT_CAF_INIT_FRAME and FEXCEPT_CAF_CATCH) must not
 ! be used within a CHANGE TEAM construct. Propagate the frame passed to a routine called within the
-! construct after its END TEAM statement instead.
+! CHANGE TEAM construct after its END TEAM statement instead.
 
 #include "fexcept.fpp"
 

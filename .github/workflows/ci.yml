@@ -29,7 +29,6 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
         build-type: [Debug, Release]
-        # MPI implementation to test with (none: serial build)
         mpi: [none, openmpi, mpich]
         exclude:
           # The MPICH of Homebrew lacks the mpi_f08 module
@@ -43,7 +42,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install compiler and build tools (Linux)
         if: runner.os == 'Linux'
@@ -71,7 +70,7 @@ jobs:
           echo "TMPDIR=/tmp" >> "$GITHUB_ENV"
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.x"
 
@@ -97,7 +96,7 @@ jobs:
         run: pip install meson
 
       - name: Configure (Meson)
-        working-directory: test/meson
+        working-directory: test/integration/meson
         env:
           FC: gfortran
         run: |
@@ -109,10 +108,10 @@ jobs:
             -Dmpi=${{ matrix.mpi == 'none' && 'false' || 'true' }}
 
       - name: Build (Meson)
-        run: meson compile -C test/meson/_build
+        run: meson compile -C test/integration/meson/_build
 
       - name: Test (Meson)
-        run: meson test -C test/meson/_build --print-errorlogs
+        run: meson test -C test/integration/meson/_build --print-errorlogs
 
       # Tests of the fpm build (examples built in fpm projects using FExcept as dependency, obtained
       # via a git dependency on the tested commit, as fpm projects using FExcept do)
@@ -124,8 +123,8 @@ jobs:
       - name: Test (fpm)
         run: |
           dependency="git = \"file://${GITHUB_WORKSPACE}\", rev = \"$(git rev-parse HEAD)\""
-          sed -i.bak "s|path = \"../../..\"|${dependency}|" test/fpm/serial/fpm.toml test/fpm/mpi/fpm.toml
-          test/fpm/run_tests.sh \
+          sed -i.bak "s|path = \"../../../..\"|${dependency}|" test/integration/fpm/serial/fpm.toml test/integration/fpm/mpi/fpm.toml
+          test/integration/fpm/run_tests.sh \
             ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} \
             ${{ matrix.mpi == 'none' && 'serial' || 'mpi' }}
 
@@ -153,7 +152,7 @@ jobs:
           && gfortran --version
 
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Mark repository as safe (owned by a different user in the container)
         run: git config --global --add safe.directory "${GITHUB_WORKSPACE}"
@@ -183,7 +182,7 @@ jobs:
         run: ctest --test-dir _build --output-on-failure
 
       - name: Test (Meson)
-        working-directory: test/meson
+        working-directory: test/integration/meson
         run: |
           mkdir -p subprojects
           printf '[wrap-git]\ndirectory = fexcept\nurl = file://%s\nrevision = %s\n' \
@@ -196,8 +195,8 @@ jobs:
       - name: Test (fpm)
         run: |
           dependency="git = \"file://${GITHUB_WORKSPACE}\", rev = \"$(git rev-parse HEAD)\""
-          sed -i.bak "s|path = \"../../..\"|${dependency}|" test/fpm/coarray/fpm.toml
-          test/fpm/run_tests.sh ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} coarray
+          sed -i.bak "s|path = \"../../../..\"|${dependency}|" test/integration/fpm/coarray/fpm.toml
+          test/integration/fpm/run_tests.sh ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} coarray
 
   coarray-ifx:
     name: Coarray tests (ifx, ${{ matrix.build-type }})
@@ -214,7 +213,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install compiler and build tools
         # The coarray runtime of ifx needs Intel MPI
@@ -233,7 +232,7 @@ jobs:
           ifx --version
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.x"
 
@@ -259,7 +258,7 @@ jobs:
         run: ctest --test-dir _build --output-on-failure
 
       - name: Test (Meson)
-        working-directory: test/meson
+        working-directory: test/integration/meson
         run: |
           mkdir -p subprojects
           printf '[wrap-git]\ndirectory = fexcept\nurl = file://%s\nrevision = %s\n' \
@@ -272,8 +271,8 @@ jobs:
       - name: Test (fpm)
         run: |
           dependency="git = \"file://${GITHUB_WORKSPACE}\", rev = \"$(git rev-parse HEAD)\""
-          sed -i.bak "s|path = \"../../..\"|${dependency}|" test/fpm/coarray/fpm.toml
-          test/fpm/run_tests.sh ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} coarray
+          sed -i.bak "s|path = \"../../../..\"|${dependency}|" test/integration/fpm/coarray/fpm.toml
+          test/integration/fpm/run_tests.sh ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} coarray
 
   reuse:
     name: REUSE compliance
@@ -281,7 +280,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Check REUSE compliance
-        uses: fsfe/reuse-action@v5
+        uses: fsfe/reuse-action@v6

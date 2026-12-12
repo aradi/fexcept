@@ -2,62 +2,55 @@
 # SPDX-FileCopyrightText: The FExcept authors
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 
-# Runs the given tests with a single image in coarray enabled builds, where all programs using FExcept
-# are coarray programs (the coarray runtimes start one image per core by default otherwise).
+# Sets the variable <env_var> to the environment settings (list) selecting <nimages> images in the
+# coarray runtimes of the different compilers (gfortran, Intel, NAG)
+function (fexcept_get_coarray_env env_var nimages)
+  set(${env_var}
+    GFORTRAN_NUM_IMAGES=${nimages}
+    FOR_COARRAY_NUM_IMAGES=${nimages}
+    NAGFORTRAN_NUM_IMAGES=${nimages}
+  )
+  return(PROPAGATE ${env_var})
+endfunction ()
+
+# Runs the given tests with a single image in coarray enabled builds, where all programs using
+# FExcept are coarray programs (the coarray runtimes start one image per core by default otherwise).
 function (fexcept_set_single_image)
   if (FEXCEPT_WITH_COARRAY)
-    set_tests_properties(
-      ${ARGN}
-      PROPERTIES
-      ENVIRONMENT "GFORTRAN_NUM_IMAGES=1;FOR_COARRAY_NUM_IMAGES=1;NAGFORTRAN_NUM_IMAGES=1"
-    )
+    fexcept_get_coarray_env(env 1)
+    set_tests_properties(${ARGN} PROPERTIES ENVIRONMENT "${env}")
   endif ()
 endfunction ()
 
-add_subdirectory(serial)
+# Adds a test running a coarray program
+#
+# The number of images is set via the environment variables of the coarray runtimes. As images may
+# hang if another one crashes (e.g. with gfortran), a timeout is set. Further test properties (e.g.
+# PASS_REGULAR_EXPRESSION) can be set by the caller.
+#
+# Usage: fexcept_add_coarray_test(NAME <name> COMMAND <executable> [<argument>...])
+#
+function (fexcept_add_coarray_test)
+  cmake_parse_arguments(PARSE_ARGV 0 arg "" "NAME" "COMMAND")
+  if (NOT arg_NAME OR NOT arg_COMMAND OR arg_UNPARSED_ARGUMENTS)
+    message(FATAL_ERROR "Usage: fexcept_add_coarray_test(NAME <name> COMMAND <command>...)")
+  endif ()
+  add_test(NAME ${arg_NAME} COMMAND ${FEXCEPT_TEST_COARRAY_LAUNCHER} ${arg_COMMAND})
+  fexcept_get_coarray_env(env ${FEXCEPT_TEST_COARRAY_NIMAGES})
+  set_tests_properties(${arg_NAME} PROPERTIES TIMEOUT 30 ENVIRONMENT "${env}")
+endfunction ()
 
+add_subdirectory(serial)
 if (FEXCEPT_WITH_MPI)
   add_subdirectory(mpi)
 endif ()
-
 add_subdirectory(optmpi)
-
 if (FEXCEPT_WITH_COARRAY)
-  set(
-    FEXCEPT_TEST_COARRAY_NIMAGES 4
-    CACHE STRING "Number of images for the coarray tests"
-  )
-  set(
-    FEXCEPT_TEST_COARRAY_LAUNCHER ""
-    CACHE STRING
-    "Launcher for the coarray tests (e.g. 'cafrun;-n;4' for OpenCoarrays, default: none)"
-  )
-
-  # Adds a test running a coarray program
-  #
-  # The number of images is set via the environment variables of the coarray runtimes (gfortran,
-  # Intel, NAG). As images may hang if another one crashes (e.g. with gfortran), a timeout is set.
-  # Further test properties (e.g. PASS_REGULAR_EXPRESSION) can be set by the caller.
-  #
-  # Arguments: test name, command (executable and arguments)
-  #
-  function (fexcept_add_coarray_test name)
-    add_test(NAME ${name} COMMAND ${FEXCEPT_TEST_COARRAY_LAUNCHER} ${ARGN})
-    set_tests_properties(
-      ${name}
-      PROPERTIES
-      TIMEOUT 30
-      ENVIRONMENT
-        "GFORTRAN_NUM_IMAGES=${FEXCEPT_TEST_COARRAY_NIMAGES};FOR_COARRAY_NUM_IMAGES=${FEXCEPT_TEST_COARRAY_NIMAGES};NAGFORTRAN_NUM_IMAGES=${FEXCEPT_TEST_COARRAY_NIMAGES}"
-    )
-  endfunction ()
-
   add_subdirectory(coarray)
 endif ()
-
 # Tests of the examples as standalone projects (require the installation rules)
 if (FEXCEPT_INSTALL)
-  add_subdirectory(examples)
+  add_subdirectory(integration/cmake)
 endif ()
 
 # Tests of the Fypp macros, if the Fypp preprocessor is available (version 3.3 or newer is needed

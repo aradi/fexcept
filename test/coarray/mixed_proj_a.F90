@@ -6,8 +6,8 @@
 
 !> Project A: always compiled in production mode (FEXCEPT_DEBUG=0), coarray routines
 module coarray_proj_a
-  use fexcept_coarray, only : exception_t, general_error_t, caf_exception_frame_t,&
-      & caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE
+  use fexcept_coarray, only : caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE, caf_exception_frame_t,&
+      & exception_t, general_error_t
   implicit none (type, external)
 
   private

@@ -16,9 +16,9 @@
 !!
 module compile_fail
   use mpi_f08
-  use fexcept, only : exception_frame_t, down_frame_t => FEXCEPT_FRAME_TYPE
-  use fexcept_mpi, only : error_t, exception_t, general_error_t, mpi_exception_frame_t,&
-      & mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE
+  use fexcept, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t
+  use fexcept_mpi, only : error_t, exception_t, general_error_t,&
+      & mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE, mpi_exception_frame_t
   implicit none (type, external)
 
   private

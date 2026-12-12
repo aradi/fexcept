@@ -8,7 +8,7 @@
 # FExcept must be made available as subproject first. For local testing of the working tree,
 # link it into the subprojects folder (from this directory):
 #
-#   mkdir -p subprojects && ln -s ../../.. subprojects/fexcept
+#   mkdir -p subprojects && ln -s ../../../.. subprojects/fexcept
 #   meson setup _build --wrap-mode forcefallback -Dmpi=true   # or -Dcoarray=true (not both)
 #   meson test -C _build
 #
@@ -61,8 +61,8 @@ assert(
 fortran_args = ['-DFEXCEPT_DEBUG=@0@'.format(get_option('debug') ? 1 : 0)]
 
 python = find_program('python3')
-check_output = files('../scripts/check_output.py')
-exampledir = meson.project_source_root() / '..' / '..' / 'example'
+check_output = files('../../scripts/check_output.py')
+exampledir = meson.project_source_root() / '..' / '..' / '..' / 'example'
 
 # Number of images for the coarray runtimes (gfortran, Intel, NAG). In coarray enabled builds, all
 # programs using FExcept are coarray programs, so the serial examples are run with one image.

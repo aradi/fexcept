@@ -13,9 +13,9 @@
 !! must be detected via ERROR STOP.
 !!
 module proj_b
-  use fexcept, only : exception_t, exception_frame_t, general_error_t,&
-      & down_frame_t => FEXCEPT_FRAME_TYPE
-  use proj_a, only : a_raise, a_missing_init, a_raise_missing_init, a_sloppy, a_call_callback
+  use fexcept, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t, exception_t,&
+      & general_error_t
+  use proj_a, only : a_call_callback, a_missing_init, a_raise, a_raise_missing_init, a_sloppy
   implicit none (type, external)
 
   private
@@ -153,8 +153,7 @@ end module proj_b
 
 !> Runs the mixed-mode test case given as command line argument
 program test_mixed
-  use fexcept, only : exception_t, exception_frame_t,&
-      & down_frame_t => FEXCEPT_FRAME_TYPE
+  use fexcept, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t, exception_t
   use proj_b, only : run_case
   implicit none (type, external)
 
@@ -163,11 +162,11 @@ program test_mixed
 
   call get_command_argument(1, case)
 
-  guard: block
+  excf_guard: block
     type(down_frame_t) :: excf_down
     call run_case(excf_down, trim(case))
     FEXCEPT_CATCH(excf_down, exc)
-  end block guard
+  end block excf_guard
 
   if (allocated(exc)) then
     write(*, "(4a)") "Exception: ", exc%error%as_string(), " @ ", exc%location%as_string()

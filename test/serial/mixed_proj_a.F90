@@ -11,8 +11,8 @@
 !! code never aborts on its own, even if it is called from debug code.
 !!
 module proj_a
-  use fexcept, only : exception_t, exception_frame_t, general_error_t,&
-      & down_frame_t => FEXCEPT_FRAME_TYPE
+  use fexcept, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t, exception_t,&
+      & general_error_t
   implicit none (type, external)
 
   private

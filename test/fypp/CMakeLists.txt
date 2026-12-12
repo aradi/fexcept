@@ -143,7 +143,10 @@ if (FEXCEPT_WITH_COARRAY)
     sub_team
   )
   foreach (case IN LISTS coarray_cases)
-    fexcept_add_coarray_test(fypp_coarray_${case} $<TARGET_FILE:test_fypp_coarray> ${case})
+    fexcept_add_coarray_test(
+      NAME fypp_coarray_${case}
+      COMMAND $<TARGET_FILE:test_fypp_coarray> ${case}
+    )
     set_tests_properties(fypp_coarray_${case} PROPERTIES PASS_REGULAR_EXPRESSION "All images passed")
   endforeach ()
 endif ()

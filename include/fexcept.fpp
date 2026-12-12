@@ -2,8 +2,8 @@
 ! SPDX-FileCopyrightText: The FExcept authors
 ! SPDX-License-Identifier: BSD-2-Clause-Patent
 
-#ifndef _FEXCEPT_FPP_
-#define _FEXCEPT_FPP_
+#ifndef FEXCEPT_FPP_
+#define FEXCEPT_FPP_
 
 !
 ! Macros for interacting with exceptions and serial exception frames

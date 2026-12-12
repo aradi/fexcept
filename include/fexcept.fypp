@@ -5,8 +5,8 @@
 #! Macros for interacting with exceptions and serial exception frames
 #!
 #:mute
-#:if not defined('FEXCEPT_FYPP_INCLUDED_')
-#:set FEXCEPT_FYPP_INCLUDED_ = True
+#:if not defined('FEXCEPT_FYPP_')
+#:set FEXCEPT_FYPP_ = True
 
 #! Whether the code is processed in debug mode
 #:if defined('FEXCEPT_DEBUG')

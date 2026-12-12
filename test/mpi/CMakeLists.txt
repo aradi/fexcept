@@ -9,8 +9,6 @@ set_target_properties(test_mpi_cases PROPERTIES Fortran_MODULE_DIRECTORY "${modu
 target_link_libraries(test_mpi_cases PRIVATE fexcept_mpi)
 target_compile_definitions(test_mpi_cases PRIVATE FEXCEPT_DEBUG=$<CONFIG:Debug>)
 
-set(FEXCEPT_TEST_MPI_NPROCS 4 CACHE STRING "Number of MPI processes for the tests")
-
 set(positive_cases
   no_error
   single_level
@@ -35,6 +33,7 @@ set(negative_cases
   "fail_unhandled\;Unhandled MPI exception frame .* went out of scope"
   "fail_pass_upstream\;MPI exception frame which still needs handling passed to a routine"
   "fail_serial_missing_init\;Propagating from an exception frame which has not been initialized"
+  "fail_upstream_missing_init\;Propagating into an MPI exception frame which has not been initialized"
 )
 
 function(fexcept_add_mpi_test case)
@@ -60,33 +59,34 @@ if (CMAKE_BUILD_TYPE STREQUAL "Debug")
 endif ()
 
 
-# Misuses that must be rejected at compile time (in both modes); NONE is the correct usage
+# Misuses that must be rejected at compile time (in both modes); none is the correct usage
 set(compile_fail_cases
-  NONE RAISE_ERROR_MPI
-  RAISE_EXC_MPI
-  PROPAGATE_SERIAL
-  SYNC_PROPAGATE_WITH_SERIAL
-  PROPAGATE_FROM_SERIAL_WITH_MPI
-  PROPAGATE_TO_SERIAL_WITH_MPI
-  SET_COMM
-  SYNC_RAISE_EXC_WITH_FRAME
-  SYNC_RAISE_EXC_WITH_ERROR
-  SYNC_RAISE_EXC_NONALLOC
+  none
+  raise_error_mpi
+  raise_exc_mpi
+  propagate_serial
+  sync_propagate_with_serial
+  propagate_from_serial_with_mpi
+  propagate_to_serial_with_mpi
+  set_comm
+  sync_raise_exc_with_frame
+  sync_raise_exc_with_error
+  sync_raise_exc_nonalloc
 )
 foreach (case IN LISTS compile_fail_cases)
-  string(TOLOWER "${case}" lcase)
-  add_library(test_mpi_compile_fail_${lcase} OBJECT EXCLUDE_FROM_ALL compile_fail.F90)
-  set_target_properties(test_mpi_compile_fail_${lcase} PROPERTIES
-    Fortran_MODULE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/modules_${lcase}"
+  string(TOUPPER "${case}" ucase)
+  add_library(test_mpi_compile_fail_${case} OBJECT EXCLUDE_FROM_ALL compile_fail.F90)
+  set_target_properties(test_mpi_compile_fail_${case} PROPERTIES
+    Fortran_MODULE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/modules_${case}"
   )
-  target_compile_definitions(test_mpi_compile_fail_${lcase} PRIVATE FAIL_${case})
-  target_link_libraries(test_mpi_compile_fail_${lcase} PRIVATE fexcept_mpi)
+  target_compile_definitions(test_mpi_compile_fail_${case} PRIVATE FAIL_${ucase})
+  target_link_libraries(test_mpi_compile_fail_${case} PRIVATE fexcept_mpi)
   add_test(
-    NAME mpi_compile_fail_${lcase}
-    COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target test_mpi_compile_fail_${lcase}
+    NAME mpi_compile_fail_${case}
+    COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target test_mpi_compile_fail_${case}
   )
-  if (NOT case STREQUAL "NONE")
-    set_tests_properties(mpi_compile_fail_${lcase} PROPERTIES WILL_FAIL TRUE)
+  if (NOT case STREQUAL "none")
+    set_tests_properties(mpi_compile_fail_${case} PROPERTIES WILL_FAIL TRUE)
   endif ()
 endforeach ()
 

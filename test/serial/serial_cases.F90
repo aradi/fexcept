@@ -13,8 +13,8 @@
 !! "fail_") contain a misuse that must be detected in debug mode via ERROR STOP.
 !!
 module serial_cases
-  use fexcept, only : exception_t, exception_frame_t, general_error_t, stop_request_t,&
-      & down_frame_t => FEXCEPT_FRAME_TYPE
+  use fexcept, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t, exception_t,&
+      & general_error_t, stop_request_t
   implicit none (type, external)
 
   private
@@ -33,6 +33,11 @@ module serial_cases
   integer, allocatable :: expected_trace(:)
 
 contains
+
+
+  !-------------------------------------------------------------------------------------------------
+  ! Test driver
+  !-------------------------------------------------------------------------------------------------
 
 
   !> Runs a given test case
@@ -104,6 +109,11 @@ contains
     FEXCEPT_PROPAGATE(excf_down, excf)
 
   end subroutine run_case
+
+
+  !-------------------------------------------------------------------------------------------------
+  ! Test cases
+  !-------------------------------------------------------------------------------------------------
 
 
   !> Raises an error on request
@@ -205,6 +215,11 @@ contains
   end subroutine rethrow
 
 
+  !-------------------------------------------------------------------------------------------------
+  ! Misuse cases
+  !-------------------------------------------------------------------------------------------------
+
+
   !> Misuse: upstream exception frame not initialized
   subroutine missing_init_frame(excf)
 
@@ -265,10 +280,9 @@ end module serial_cases
 
 !> Runs the serial test case given as command line argument and checks the result
 program test_serial_cases
-  use fexcept, only : exception_t, exception_frame_t, stop_request_t, propagation_info_t,&
-      & down_frame_t => FEXCEPT_FRAME_TYPE
-  use serial_cases, only : run_case, expected_message, expected_line, expected_stop,&
-      & expected_trace
+  use fexcept, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_t, propagation_info_t,&
+      & stop_request_t
+  use serial_cases, only : expected_line, expected_message, expected_stop, expected_trace, run_case
   implicit none (type, external)
 
   character(100) :: case
@@ -277,11 +291,11 @@ program test_serial_cases
 
   call get_command_argument(1, case)
 
-  guard: block
+  excf_guard: block
     type(down_frame_t) :: excf_down
     call run_case(excf_down, trim(case))
     FEXCEPT_CATCH(excf_down, exc)
-  end block guard
+  end block excf_guard
 
   if (allocated(exc)) then
     ! The kind of the exception (stop request or error) is determined by its type

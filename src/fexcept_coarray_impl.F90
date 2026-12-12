@@ -11,8 +11,8 @@
 !! The documentation of the procedures is in the parent module fexcept_coarray.
 !!
 submodule (fexcept_coarray) fexcept_coarray_impl
-  use fexcept_helpers, only : caf_frame_kind, check_init_, check_raise_, check_catch_,&
-      & check_propagation_, check_final_, detail_, stop_
+  use fexcept_helpers, only : check_catch_, check_final_, check_init_, check_propagation_,&
+      & check_raise_, detail_, frame_kinds, stop_
   implicit none (type, external)
 
 contains
@@ -44,7 +44,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    call check_init_(this%excf_, caf_frame_kind, this%init_location, file, line)
+    call check_init_(this%excf_, frame_kinds%caf, this%init_location, file, line)
     this%init_location = source_location_t(file, line)
     call this%caf_exception_frame_t%init(file, line)
 
@@ -71,7 +71,7 @@ contains
 
     logical :: had_location
 
-    call check_raise_(this%excf_, caf_frame_kind, this%init_location, file, line)
+    call check_raise_(this%excf_, frame_kinds%caf, this%init_location, file, line)
     call check_current_team_(this, file, line)
     had_location = allocated(exc)
     if (had_location) had_location = allocated(exc%location%file)
@@ -105,7 +105,8 @@ contains
 
     logical :: had_exception
 
-    call check_propagation_(this%excf_, upstream%excf_, caf_frame_kind, file, line)
+    call check_propagation_(&
+        & this%excf_, upstream%excf_, frame_kinds%caf, frame_kinds%caf, file, line)
     call check_current_team_(upstream, file, line)
     if (this%num_images_ > upstream%num_images_) then
       call stop_("Propagating from a coarray exception frame whose team contains more images than&
@@ -137,7 +138,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    call check_catch_(this%excf_, caf_frame_kind, file, line)
+    call check_catch_(this%excf_, frame_kinds%caf, file, line)
     call this%caf_exception_frame_t%catch(exc, file, line)
 
   end subroutine checked_caf_exception_frame_catch
@@ -160,7 +161,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    call check_propagation_(this%excf_, upstream, caf_frame_kind, file, line)
+    call check_propagation_(this%excf_, upstream, frame_kinds%caf, frame_kinds%serial, file, line)
     call this%caf_exception_frame_t%propagate_to_serial(upstream, file, line)
     call upstream%record_propagation(file, line)
 
@@ -174,7 +175,13 @@ contains
     integer, intent(in) :: line
 
     ! The checks and the recording of the propagation step are done by the propagate() method of the
-    ! serial downstream frame, if it is a checked one.
+    ! serial downstream frame, if it is a checked one. The frames are checked here before, so that
+    ! the diagnostics refer to the actual kind of the upstream frame.
+    select type (excf_down)
+    class is (checked_exception_frame_t)
+      call check_propagation_(&
+          & excf_down, this%excf_, frame_kinds%serial, frame_kinds%caf, file, line)
+    end select
     call excf_down%propagate(this%excf_, file, line)
     call sync_(this, file, line)
 
@@ -184,7 +191,7 @@ contains
   module subroutine checked_caf_exception_frame_final(this)
     type(checked_caf_exception_frame_t), intent(in) :: this
 
-    call check_final_(this%excf_, caf_frame_kind, this%init_location)
+    call check_final_(this%excf_, frame_kinds%caf, this%init_location)
 
   end subroutine checked_caf_exception_frame_final
 

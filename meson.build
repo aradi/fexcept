@@ -57,9 +57,9 @@ meson.override_dependency('fexcept', fexcept_dep)
 
 with_mpi = get_option('mpi')
 
-# Preprocessor macros signaling the built parallel extensions. They enable the guarded parallel
-# sources and are passed to all of them, so that the sources can reject unsupported
-# combinations of the extensions.
+# Preprocessor macros signaling parallel extensions to build. They enable the
+# guarded parallel sources and are passed to all of them, so that the sources
+# can reject unsupported combinations of the extensions.
 parallel_args = []
 if with_mpi
   parallel_args += ['-DFEXCEPT_WITH_MPI']

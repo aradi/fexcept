@@ -8,16 +8,16 @@
 name = "fexcept_fpm_test_coarray"
 
 [dependencies]
-fexcept = { path = "../../..", features = ["coarray"] }
+fexcept = { path = "../../../..", features = ["coarray"] }
 
 [[executable]]
 name = "simple"
-source-dir = "../../../example/coarray"
+source-dir = "../../../../example/coarray"
 main = "simple.F90"
 
 [[executable]]
 name = "teams"
-source-dir = "../../../example/coarray"
+source-dir = "../../../../example/coarray"
 main = "teams.F90"
 
 # The coarray flags must be set by the project itself, as fpm ignores the flags of dependencies

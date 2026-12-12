@@ -14,8 +14,8 @@
 !!
 module mpi_proj_b
   use mpi_f08, only : MPI_Comm
-  use fexcept_mpi, only : mpi_exception_frame_t, mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE
-  use mpi_proj_a, only : a_raise_on_rank0, a_missing_init, a_sloppy
+  use fexcept_mpi, only : mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE, mpi_exception_frame_t
+  use mpi_proj_a, only : a_missing_init, a_raise_on_rank0, a_sloppy
   implicit none (type, external)
 
   private
@@ -73,7 +73,7 @@ end module mpi_proj_b
 
 !> Runs the mixed-mode MPI test case given as command line argument
 program test_mpi_mixed
-  use mpi_f08, only : MPI_Init, MPI_Finalize, MPI_Comm_rank, MPI_COMM_WORLD
+  use mpi_f08, only : MPI_Comm_rank, MPI_COMM_WORLD, MPI_Finalize, MPI_Init
   use fexcept_mpi, only : exception_t, mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE
   use mpi_proj_b, only : run_case
   implicit none (type, external)
@@ -86,11 +86,11 @@ program test_mpi_mixed
   call MPI_Comm_rank(MPI_COMM_WORLD, rank)
   call get_command_argument(1, case)
 
-  guard: block
+  excf_guard: block
     type(mpi_down_frame_t) :: excf_down
     call run_case(excf_down, MPI_COMM_WORLD, trim(case))
     FEXCEPT_MPI_CATCH(excf_down, exc)
-  end block guard
+  end block excf_guard
 
   if (rank == 0) then
     if (allocated(exc)) then

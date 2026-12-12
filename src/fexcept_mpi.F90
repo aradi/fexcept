@@ -14,8 +14,8 @@
 !> API of the FExcept library for MPI parallel builds
 module fexcept_mpi
   use mpi_f08, only : MPI_Comm, MPI_COMM_NULL
-  use fexcept, only : error_t, general_error_t, stop_request_t, peer_request_t, exception_t,&
-      & source_location_t, propagation_info_t, exception_frame_t, checked_exception_frame_t
+  use fexcept, only : checked_exception_frame_t, error_t, exception_frame_t, exception_t,&
+      & general_error_t, peer_request_t, propagation_info_t, source_location_t, stop_request_t
   implicit none (type, external)
 
   private

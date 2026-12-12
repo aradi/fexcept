@@ -13,8 +13,8 @@
 !! negative cases (prefixed with "fail_") must be detected via ERROR STOP.
 !!
 module coarray_proj_b
-  use fexcept_coarray, only : caf_exception_frame_t, caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE
-  use coarray_proj_a, only : a_raise_on_image1, a_missing_init, a_sloppy
+  use fexcept_coarray, only : caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE, caf_exception_frame_t
+  use coarray_proj_a, only : a_missing_init, a_raise_on_image1, a_sloppy
   implicit none (type, external)
 
   private
@@ -71,7 +71,7 @@ end module coarray_proj_b
 
 !> Runs the mixed-mode coarray test case given as command line argument
 program test_coarray_mixed
-  use fexcept_coarray, only : exception_t, caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE
+  use fexcept_coarray, only : caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE, exception_t
   use coarray_proj_b, only : run_case
   implicit none (type, external)
 
@@ -80,11 +80,11 @@ program test_coarray_mixed
 
   call get_command_argument(1, case)
 
-  guard: block
+  excf_guard: block
     type(caf_down_frame_t) :: excf_down
     call run_case(excf_down, trim(case))
     FEXCEPT_CAF_CATCH(excf_down, exc)
-  end block guard
+  end block excf_guard
 
   if (this_image() == 1) then
     if (allocated(exc)) then

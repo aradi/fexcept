@@ -7,8 +7,8 @@
 !! Mirrors the implementation of the MPI exception frames (fexcept_mpi_impl) without communication.
 !!
 submodule (fexcept_optmpi_nompi) fexcept_optmpi_nompi_impl
-  use fexcept_helpers, only : nompi_frame_kind, check_init_, check_raise_, check_catch_,&
-      & check_propagation_, check_final_
+  use fexcept_helpers, only : check_catch_, check_final_, check_init_, check_propagation_,&
+      & check_raise_, frame_kinds
   implicit none (type, external)
 
 contains
@@ -38,7 +38,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    call check_init_(this%excf_, nompi_frame_kind, this%init_location, file, line)
+    call check_init_(this%excf_, frame_kinds%nompi, this%init_location, file, line)
     this%init_location = source_location_t(file, line)
     call this%optmpi_exception_frame_t%init(file, line)
 
@@ -64,7 +64,7 @@ contains
 
     logical :: had_location
 
-    call check_raise_(this%excf_, nompi_frame_kind, this%init_location, file, line)
+    call check_raise_(this%excf_, frame_kinds%nompi, this%init_location, file, line)
     had_location = allocated(exc)
     if (had_location) had_location = allocated(exc%location%file)
     call this%optmpi_exception_frame_t%sync_raise_exc(exc, file, line)
@@ -90,7 +90,8 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    call check_propagation_(this%excf_, upstream%excf_, nompi_frame_kind, file, line)
+    call check_propagation_(&
+        & this%excf_, upstream%excf_, frame_kinds%nompi, frame_kinds%nompi, file, line)
     call this%optmpi_exception_frame_t%sync_propagate(upstream, file, line)
     if (upstream%excf_%has_exception()) call upstream%excf_%record_propagation(file, line)
 
@@ -114,7 +115,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    call check_catch_(this%excf_, nompi_frame_kind, file, line)
+    call check_catch_(this%excf_, frame_kinds%nompi, file, line)
     call this%optmpi_exception_frame_t%catch(exc, file, line)
 
   end subroutine checked_optmpi_exception_frame_catch
@@ -137,7 +138,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    call check_propagation_(this%excf_, upstream, nompi_frame_kind, file, line)
+    call check_propagation_(this%excf_, upstream, frame_kinds%nompi, frame_kinds%serial, file, line)
     call this%optmpi_exception_frame_t%propagate_to_serial(upstream, file, line)
     call upstream%record_propagation(file, line)
 
@@ -150,7 +151,14 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    ! Checked by the serial downstream frame, if it is a checked one
+    ! The checks and the recording of the propagation step are done by the propagate() method of the
+    ! serial downstream frame, if it is a checked one. The frames are checked here before, so that
+    ! the diagnostics refer to the actual kind of the upstream frame.
+    select type (excf_down)
+    class is (checked_exception_frame_t)
+      call check_propagation_(&
+          & excf_down, this%excf_, frame_kinds%serial, frame_kinds%nompi, file, line)
+    end select
     call excf_down%propagate(this%excf_, file, line)
 
   end subroutine optmpi_exception_frame_sync_propagate_from_serial
@@ -159,7 +167,7 @@ contains
   module subroutine checked_optmpi_exception_frame_final(this)
     type(checked_optmpi_exception_frame_t), intent(in) :: this
 
-    call check_final_(this%excf_, nompi_frame_kind, this%init_location)
+    call check_final_(this%excf_, frame_kinds%nompi, this%init_location)
 
   end subroutine checked_optmpi_exception_frame_final
 

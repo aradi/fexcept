@@ -13,8 +13,8 @@
 !!
 module fypp_mpi_cases
   use mpi_f08, only : MPI_Comm, MPI_Comm_rank
-  use fexcept_mpi, only : exception_t, general_error_t, exception_frame_t, mpi_exception_frame_t,&
-      & down_frame_t => ${FEXCEPT_FRAME_TYPE}$, mpi_down_frame_t => ${FEXCEPT_MPI_FRAME_TYPE}$
+  use fexcept_mpi, only : down_frame_t => ${FEXCEPT_FRAME_TYPE}$, exception_frame_t, exception_t,&
+      & general_error_t, mpi_down_frame_t => ${FEXCEPT_MPI_FRAME_TYPE}$, mpi_exception_frame_t
   implicit none (type, external)
 
   private
@@ -140,25 +140,26 @@ end module fypp_mpi_cases
 !> Runs the test case given as command line argument and checks the result on all ranks
 program test_fypp_mpi
   use mpi_f08
-  use fexcept_mpi, only : exception_t, peer_request_t, general_error_t,&
-      & mpi_down_frame_t => ${FEXCEPT_MPI_FRAME_TYPE}$
-  use fypp_mpi_cases, only : run_case, expected_line
+  use fexcept_mpi, only : exception_t, general_error_t,&
+      & mpi_down_frame_t => ${FEXCEPT_MPI_FRAME_TYPE}$, peer_request_t
+  use fypp_mpi_cases, only : expected_line, run_case
   implicit none (type, external)
 
   character(100) :: case
   type(exception_t), allocatable :: exc
   integer :: rank
-  logical :: ok, all_ok
+  integer :: failstat
+  logical :: ok
 
   call MPI_Init()
   call MPI_Comm_rank(MPI_COMM_WORLD, rank)
   call get_command_argument(1, case)
 
-  guard: block
+  excf_guard: block
     type(mpi_down_frame_t) :: excf_down
     call run_case(excf_down, MPI_COMM_WORLD, trim(case))
     @:FEXCEPT_MPI_CATCH(excf_down, exc)
-  end block guard
+  end block excf_guard
 
   ok = allocated(exc)
   if (ok) then
@@ -173,8 +174,10 @@ program test_fypp_mpi
   end if
   if (.not. ok) write(*, "(a, i0, a)") "Rank ", rank, ": unexpected exception status"
 
-  call MPI_Allreduce(ok, all_ok, 1, MPI_LOGICAL, MPI_LAND, MPI_COMM_WORLD)
+  ! The test passes only if the result was as expected on all ranks (failure status 0 everywhere)
+  failstat = merge(0, 1, ok)
+  call MPI_Allreduce(MPI_IN_PLACE, failstat, 1, MPI_INTEGER, MPI_MAX, MPI_COMM_WORLD)
   call MPI_Finalize()
-  if (.not. all_ok) error stop 1
+  if (failstat /= 0) error stop 1
 
 end program test_fypp_mpi

@@ -12,9 +12,9 @@ module compile_fail
 #if FEXCEPT_OPTMPI_WITH_MPI
   use mpi_f08, only : MPI_Comm
 #endif
-  use FEXCEPT_OPTMPI_MODULE, only : exception_t, general_error_t, exception_frame_t,&
-      & optmpi_exception_frame_t, down_frame_t => FEXCEPT_FRAME_TYPE,&
-      & optmpi_down_frame_t => FEXCEPT_OPTMPI_FRAME_TYPE
+  use FEXCEPT_OPTMPI_MODULE, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t,&
+      & exception_t, general_error_t, optmpi_down_frame_t => FEXCEPT_OPTMPI_FRAME_TYPE,&
+      & optmpi_exception_frame_t
   implicit none (type, external)
 
   private

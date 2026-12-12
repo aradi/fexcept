@@ -8,18 +8,18 @@
 !!
 !! Usage: test_optmpi_<mode>_cases <case>
 !!
-!! In the positive cases (except no_error), rank 0 raises an error, which must arrive at the top level
-!! as its own exception (with the location of its creation) on rank 0 and as a placeholder on all
-!! other ranks. Negative cases (prefixed with "fail_") contain a misuse that must be detected in debug
-!! mode via ERROR STOP.
+!! In the positive cases (except no_error), rank 0 raises an error, which must arrive at the top
+!! level as its own exception (with the location of its creation) on rank 0 and as a placeholder on
+!! all other ranks. Negative cases (prefixed with "fail_") contain a misuse that must be detected in
+!! debug mode via ERROR STOP.
 !!
 module optmpi_cases
 #if FEXCEPT_OPTMPI_WITH_MPI
   use mpi_f08, only : MPI_Comm
 #endif
-  use FEXCEPT_OPTMPI_MODULE, only : exception_t, general_error_t, exception_frame_t,&
-      & optmpi_exception_frame_t, down_frame_t => FEXCEPT_FRAME_TYPE,&
-      & optmpi_down_frame_t => FEXCEPT_OPTMPI_FRAME_TYPE
+  use FEXCEPT_OPTMPI_MODULE, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t,&
+      & exception_t, general_error_t, optmpi_down_frame_t => FEXCEPT_OPTMPI_FRAME_TYPE,&
+      & optmpi_exception_frame_t
   implicit none (type, external)
 
   private
@@ -37,6 +37,11 @@ module optmpi_cases
   integer :: expected_line = 0
 
 contains
+
+
+  !-------------------------------------------------------------------------------------------------
+  ! Test driver
+  !-------------------------------------------------------------------------------------------------
 
 
   !> Runs a given test case
@@ -71,6 +76,8 @@ contains
       call missing_init(excf_down)
     case ("fail_unhandled")
       call unhandled(excf_down, comm)
+    case ("fail_upstream_missing_init")
+      call upstream_missing_init(excf_down)
     case default
       error stop "Unknown test case"
     end select
@@ -79,22 +86,9 @@ contains
   end subroutine run_case
 
 
-  !> Raises an error on a given rank (on none, if the rank does not exist)
-  subroutine raise_on_rank(excf, comm, raiser)
-    class(optmpi_exception_frame_t), intent(inout) :: excf
-    type(comm_t), intent(in) :: comm
-    integer, intent(in) :: raiser
-
-    type(exception_t), allocatable :: exc
-
-    FEXCEPT_OPTMPI_INIT_FRAME(excf, comm%comm)
-    if (comm%rank == raiser) then
-      expected_line = __LINE__ + 1
-      FEXCEPT_CREATE_EXC(exc, general_error_t(message="Raised error"))
-    end if
-    FEXCEPT_OPTMPI_SYNC_RAISE_EXC(excf, exc)
-
-  end subroutine raise_on_rank
+  !-------------------------------------------------------------------------------------------------
+  ! Test cases
+  !-------------------------------------------------------------------------------------------------
 
 
   !> Passes an error raised on rank 0 upwards
@@ -148,18 +142,9 @@ contains
   end subroutine collective_with_serial_frame
 
 
-  !> Serial routine raising an error if requested
-  subroutine serial_raise(excf, raise)
-    class(exception_frame_t), intent(inout) :: excf
-    logical, intent(in) :: raise
-
-    FEXCEPT_INIT_FRAME(excf)
-    if (raise) then
-      expected_line = __LINE__ + 1
-      FEXCEPT_RAISE_ERROR(excf, general_error_t(message="Raised error"))
-    end if
-
-  end subroutine serial_raise
+  !-------------------------------------------------------------------------------------------------
+  ! Misuse cases
+  !-------------------------------------------------------------------------------------------------
 
 
   !> Misuse: the frame is not initialized
@@ -182,6 +167,55 @@ contains
 
   end subroutine unhandled
 
+
+  !> Misuse: the frame is not initialized before propagating from a serial frame into it
+  subroutine upstream_missing_init(excf)
+    class(optmpi_exception_frame_t), intent(inout) :: excf
+
+    type(down_frame_t) :: excf_down
+
+    call serial_raise(excf_down, .false.)
+    FEXCEPT_OPTMPI_SYNC_PROPAGATE_FROM_SERIAL(excf_down, excf)
+
+  end subroutine upstream_missing_init
+
+
+  !-------------------------------------------------------------------------------------------------
+  ! Helpers
+  !-------------------------------------------------------------------------------------------------
+
+
+  !> Raises an error on a given rank (on none, if the rank does not exist)
+  subroutine raise_on_rank(excf, comm, raiser)
+    class(optmpi_exception_frame_t), intent(inout) :: excf
+    type(comm_t), intent(in) :: comm
+    integer, intent(in) :: raiser
+
+    type(exception_t), allocatable :: exc
+
+    FEXCEPT_OPTMPI_INIT_FRAME(excf, comm%comm)
+    if (comm%rank == raiser) then
+      expected_line = __LINE__ + 1
+      FEXCEPT_CREATE_EXC(exc, general_error_t(message="Raised error"))
+    end if
+    FEXCEPT_OPTMPI_SYNC_RAISE_EXC(excf, exc)
+
+  end subroutine raise_on_rank
+
+
+  !> Serial routine raising an error if requested
+  subroutine serial_raise(excf, raise)
+    class(exception_frame_t), intent(inout) :: excf
+    logical, intent(in) :: raise
+
+    FEXCEPT_INIT_FRAME(excf)
+    if (raise) then
+      expected_line = __LINE__ + 1
+      FEXCEPT_RAISE_ERROR(excf, general_error_t(message="Raised error"))
+    end if
+
+  end subroutine serial_raise
+
 end module optmpi_cases
 
 
@@ -190,15 +224,16 @@ program test_optmpi_cases
 #if FEXCEPT_OPTMPI_WITH_MPI
   use mpi_f08
 #endif
-  use FEXCEPT_OPTMPI_MODULE, only : exception_t, general_error_t, peer_request_t,&
-      & optmpi_down_frame_t => FEXCEPT_OPTMPI_FRAME_TYPE
-  use optmpi_cases, only : comm_t, run_case, expected_line
+  use FEXCEPT_OPTMPI_MODULE, only : exception_t, general_error_t,&
+      & optmpi_down_frame_t => FEXCEPT_OPTMPI_FRAME_TYPE, peer_request_t
+  use optmpi_cases, only : comm_t, expected_line, run_case
   implicit none (type, external)
 
   character(100) :: case
   type(comm_t) :: comm
   type(exception_t), allocatable :: exc
-  logical :: ok, all_ok
+  integer :: failstat
+  logical :: ok
 
 #if FEXCEPT_OPTMPI_WITH_MPI
   call MPI_Init()
@@ -207,11 +242,11 @@ program test_optmpi_cases
 #endif
   call get_command_argument(1, case)
 
-  guard: block
+  excf_guard: block
     type(optmpi_down_frame_t) :: excf_down
     call run_case(excf_down, comm, trim(case))
     FEXCEPT_OPTMPI_CATCH(excf_down, exc)
-  end block guard
+  end block excf_guard
 
   ok = allocated(exc) .neqv. (case == "no_error")
   if (ok .and. allocated(exc)) then
@@ -226,11 +261,12 @@ program test_optmpi_cases
   end if
   if (.not. ok) write(*, "(a, i0, a)") "Rank ", comm%rank, ": unexpected exception status"
 
-  all_ok = ok
+  ! The test passes only if the result was as expected on all ranks (failure status 0 everywhere)
+  failstat = merge(0, 1, ok)
 #if FEXCEPT_OPTMPI_WITH_MPI
-  call MPI_Allreduce(ok, all_ok, 1, MPI_LOGICAL, MPI_LAND, comm%comm)
+  call MPI_Allreduce(MPI_IN_PLACE, failstat, 1, MPI_INTEGER, MPI_MAX, comm%comm)
   call MPI_Finalize()
 #endif
-  if (.not. all_ok) error stop 1
+  if (failstat /= 0) error stop 1
 
 end program test_optmpi_cases

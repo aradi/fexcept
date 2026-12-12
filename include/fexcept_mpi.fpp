@@ -2,8 +2,8 @@
 ! SPDX-FileCopyrightText: The FExcept authors
 ! SPDX-License-Identifier: BSD-2-Clause-Patent
 
-#ifndef _FEXCEPT_MPI_FPP_
-#define _FEXCEPT_MPI_FPP_
+#ifndef FEXCEPT_MPI_FPP_
+#define FEXCEPT_MPI_FPP_
 
 ! Macros for the MPI exception frames (module fexcept_mpi). Includes the macros for the serial
 ! exception frames (fexcept.fpp), so that MPI code only needs to include this file, also when

@@ -17,9 +17,9 @@
 !!
 module compile_fail
   use iso_fortran_env, only : team_type
-  use fexcept, only : exception_frame_t, down_frame_t => FEXCEPT_FRAME_TYPE
-  use fexcept_coarray, only : error_t, exception_t, general_error_t, caf_exception_frame_t,&
-      & caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE
+  use fexcept, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t
+  use fexcept_coarray, only : caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE, caf_exception_frame_t,&
+      & error_t, exception_t, general_error_t
   implicit none (type, external)
 
   private

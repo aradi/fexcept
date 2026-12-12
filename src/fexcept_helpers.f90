@@ -12,7 +12,7 @@ module fexcept_helpers
   implicit none (type, external)
 
   private
-  public :: frame_kind_t, serial_frame_kind, mpi_frame_kind, nompi_frame_kind, caf_frame_kind
+  public :: frame_kind_t, frame_kinds
   public :: check_init_, check_raise_, check_catch_, check_propagation_, check_final_
   public :: detail_, exception_detail_, stop_
 
@@ -32,20 +32,25 @@ module fexcept_helpers
   end type frame_kind_t
 
 
-  !> Serial exception frames
-  type(frame_kind_t), parameter :: serial_frame_kind = frame_kind_t("exception frame", "an", "")
+  !> Enumeration of the frame kinds
+  type :: frame_kinds_enum_
 
-  !> MPI exception frames
-  type(frame_kind_t), parameter :: mpi_frame_kind =&
-      & frame_kind_t("MPI exception frame", "an", "MPI_")
+    !> Serial exception frames
+    type(frame_kind_t) :: serial = frame_kind_t("exception frame", "an", "")
 
-  !> Optional MPI exception frames in builds without MPI
-  type(frame_kind_t), parameter :: nompi_frame_kind =&
-      & frame_kind_t("optional MPI exception frame", "an", "OPTMPI_")
+    !> MPI exception frames
+    type(frame_kind_t) :: mpi = frame_kind_t("MPI exception frame", "an", "MPI_")
 
-  !> Coarray exception frames
-  type(frame_kind_t), parameter :: caf_frame_kind =&
-      & frame_kind_t("coarray exception frame", "a", "CAF_")
+    !> Optional MPI exception frames in builds without MPI
+    type(frame_kind_t) :: nompi = frame_kind_t("optional MPI exception frame", "an", "OPTMPI_")
+
+    !> Coarray exception frames
+    type(frame_kind_t) :: caf = frame_kind_t("coarray exception frame", "a", "CAF_")
+
+  end type frame_kinds_enum_
+
+  !> The frame kinds (frame_kinds%serial, frame_kinds%mpi, ...)
+  type(frame_kinds_enum_), parameter :: frame_kinds = frame_kinds_enum_()
 
 contains
 
@@ -112,30 +117,25 @@ contains
 
   !> Checks the frames of a propagation from a checked frame
   !!
-  !! The upstream frame may be a serial one or one of the same kind as the downstream frame.
+  !! The upstream frame may be a serial one or one of the same kind as the downstream frame, as
+  !! specified by frame_kind_up.
   !!
-  subroutine check_propagation_(excf_down, excf_up, frame_kind, file, line)
+  subroutine check_propagation_(excf_down, excf_up, frame_kind_down, frame_kind_up, file, line)
     class(exception_frame_t), intent(in) :: excf_down
     class(exception_frame_t), intent(in) :: excf_up
-    type(frame_kind_t), intent(in) :: frame_kind
+    type(frame_kind_t), intent(in) :: frame_kind_down
+    type(frame_kind_t), intent(in) :: frame_kind_up
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    character(:), allocatable :: macro_up
-
     if (.not. excf_down%needs_handling()) then
-      call stop_("Propagating from " // name_with_article_(frame_kind) // " which has not been&
-          & initialized (missing " // init_macro_(frame_kind) // " in the called routine?)"&
+      call stop_("Propagating from " // name_with_article_(frame_kind_down) // " which has not been&
+          & initialized (missing " // init_macro_(frame_kind_down) // " in the called routine?)"&
           & // detail_("detected at", source_location_t(file, line)))
     end if
     if (.not. excf_up%needs_handling()) then
-      if (len_trim(frame_kind%macro_infix) > 0) then
-        macro_up = "FEXCEPT_[" // trim(frame_kind%macro_infix) // "]INIT_FRAME"
-      else
-        macro_up = init_macro_(frame_kind)
-      end if
-      call stop_("Propagating into an exception frame which has not been initialized (missing "&
-          & // macro_up // " in the current routine?)"&
+      call stop_("Propagating into " // name_with_article_(frame_kind_up) // " which has not been&
+          & initialized (missing " // init_macro_(frame_kind_up) // " in the current routine?)"&
           & // detail_("detected at", source_location_t(file, line)))
     end if
     if (excf_up%has_exception()) then

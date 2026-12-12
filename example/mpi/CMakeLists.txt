@@ -1,5 +1,5 @@
-# Licensed under the BSD Zero Clause License:
-# may be freely copied, modified and used without attribution.
+# Licensed under the BSD Zero Clause License
+# May be freely copied, modified and used without attribution.
 # SPDX-FileCopyrightText: The FExcept authors
 # SPDX-License-Identifier: 0BSD
 
@@ -29,3 +29,25 @@ foreach (example IN LISTS examples)
   # Enable the FExcept debug checks in Debug builds (and disable them in every other build type)
   target_compile_definitions(example_mpi_${example} PRIVATE FEXCEPT_DEBUG=$<CONFIG:Debug>)
 endforeach ()
+
+# Examples using the Fypp macros (only built if Fypp is found)
+find_program(FYPP_EXECUTABLE fypp)
+if (FYPP_EXECUTABLE)
+  set(
+    fypp_examples
+    simple_fypp
+  )
+  foreach (example IN LISTS fypp_examples)
+    add_custom_command(
+      OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${example}.f90
+      COMMAND ${FYPP_EXECUTABLE} -I${FExcept_FYPP_INCLUDE_DIR} -DFEXCEPT_DEBUG=$<CONFIG:Debug>
+          ${CMAKE_CURRENT_SOURCE_DIR}/${example}.fypp ${CMAKE_CURRENT_BINARY_DIR}/${example}.f90
+      MAIN_DEPENDENCY ${CMAKE_CURRENT_SOURCE_DIR}/${example}.fypp
+      VERBATIM
+    )
+    add_executable(example_mpi_${example} ${CMAKE_CURRENT_BINARY_DIR}/${example}.f90)
+    target_link_libraries(example_mpi_${example} PRIVATE FExcept::fexcept_mpi)
+  endforeach ()
+else ()
+  message(STATUS "Fypp not found, skipping the Fypp examples")
+endif ()

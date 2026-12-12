@@ -72,8 +72,8 @@ module my_routines
 #if FEXCEPT_OPTMPI_WITH_MPI
   use mpi_f08, only : MPI_Comm
 #endif
-  use FEXCEPT_OPTMPI_MODULE, only : exception_t, general_error_t, optmpi_exception_frame_t,&
-      & optmpi_down_frame_t => FEXCEPT_OPTMPI_FRAME_TYPE
+  use FEXCEPT_OPTMPI_MODULE, only : exception_t, general_error_t,&
+      & optmpi_down_frame_t => FEXCEPT_OPTMPI_FRAME_TYPE, optmpi_exception_frame_t
   implicit none (type, external)
 
   !> Communicator wrapper (existing in both modes)
@@ -156,6 +156,10 @@ only offer a serial frame in its interface if the interface is fixed (e.g. a
 callback), converting the status of its optional MPI frames via
 `FEXCEPT_OPTMPI_PROPAGATE_TO_SERIAL`. Its documentation must then state that it
 is collective.
+
+See [example/optmpi/simple.F90](../example/optmpi/simple.F90) for a complete,
+runnable example, which calls a serial and a collective routine and can be
+compiled with and without MPI.
 
 
 ## Rules and limitations

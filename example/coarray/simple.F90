@@ -1,5 +1,5 @@
-! Licensed under the BSD Zero Clause License:
-! may be freely copied, modified and used without attribution.
+! Licensed under the BSD Zero Clause License
+! May be freely copied, modified and used without attribution.
 ! SPDX-FileCopyrightText: The FExcept authors
 ! SPDX-License-Identifier: 0BSD
 
@@ -7,35 +7,32 @@
 
 !> Demonstrates the basic usage of coarray exceptions
 !!
-!! The odd images raise an exception, the even ones obtain a placeholder. Run it with at least 2
-!! images (e.g. GFORTRAN_NUM_IMAGES=2 for gfortran, FOR_COARRAY_NUM_IMAGES=2 for ifx).
+!! The odd images raise an exception, the even ones obtain automatically a placeholder. Run it with
+!! at least 2 images.
 !!
 program example_coarray_simple
-  use fexcept_coarray, only : exception_t, error_t, general_error_t, caf_exception_frame_t,&
-      & caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE
+  use fexcept_coarray, only : caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE, caf_exception_frame_t,&
+      & error_t, exception_t, general_error_t
   implicit none (type, external)
 
   type(exception_t), allocatable :: exc
-  character(1024) :: buffer
 
   ! The block construct ensures that the exception frame goes out of scope before the program
   ! finishes. This makes sure that you get an error (in DEBUG mode) if the frame was not checked for
   ! an exception. The error occurs independently of whether the frame actually contained
   ! an exception or not.
-  guard: block
+  excf_guard: block
     type(caf_down_frame_t) :: excf_down
     call main(excf_down)
     FEXCEPT_CAF_CATCH(excf_down, exc)
-  end block guard
+  end block excf_guard
 
   if (allocated(exc)) then
     call write_image_message("Exception occurred: ")
     call write_image_message("Message: " // exc%error%as_string())
-    write(buffer, "(2a)") "Location: ", exc%location%as_string()
-    call write_image_message(trim(buffer))
+    call write_image_message("Location: " // exc%location%as_string())
+    stop 1, quiet=.true.
   end if
-
-  if (allocated(exc)) stop 1, quiet=.true.
 
 contains
 

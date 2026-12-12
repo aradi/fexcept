@@ -16,18 +16,19 @@ set(positive_cases
 set(negative_cases
   "fail_missing_init\;Propagating from an (optional )?MPI exception frame which has not been initialized"
   "fail_unhandled\;Unhandled (optional )?MPI exception frame .* went out of scope"
+  "fail_upstream_missing_init\;Propagating into an (optional )?MPI exception frame which has not been initialized"
 )
-# Misuses that must be rejected at compile time; NONE is the correct usage. NO_SWITCH and
-# INVALID_SWITCH test the check of FEXCEPT_OPTMPI_WITH_MPI in the include file.
+# Misuses that must be rejected at compile time; none is the correct usage. no_switch and
+# invalid_switch test the check of FEXCEPT_OPTMPI_WITH_MPI in the include file.
 set(compile_fail_cases
-  NONE
-  RAISE_ERROR
-  PROPAGATE_SERIAL
-  PROPAGATE_OPTMPI
-  SYNC_PROPAGATE_WITH_SERIAL
-  PASS_TO_SERIAL
-  NO_SWITCH
-  INVALID_SWITCH
+  none
+  raise_error
+  propagate_serial
+  propagate_optmpi
+  sync_propagate_with_serial
+  pass_to_serial
+  no_switch
+  invalid_switch
 )
 
 # Adds a test case for the current mode (variables mode, exe, nprocs_list), with MPI for each number
@@ -91,26 +92,28 @@ foreach (mode IN LISTS modes)
   endif ()
 
   foreach (case IN LISTS compile_fail_cases)
-    string(TOLOWER "${case}" lcase)
-    set(target test_optmpi_${mode}_compile_fail_${lcase})
+    string(TOUPPER "${case}" ucase)
+    set(target test_optmpi_${mode}_compile_fail_${case})
     add_library(${target} OBJECT EXCLUDE_FROM_ALL compile_fail.F90)
     set_target_properties(${target} PROPERTIES
-      Fortran_MODULE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/modules_${mode}_${lcase}"
+      Fortran_MODULE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/modules_${mode}_${case}"
     )
     target_link_libraries(${target} PRIVATE ${lib})
-    if (case STREQUAL "NO_SWITCH")
+    if (case STREQUAL "no_switch")
       target_compile_definitions(${target} PRIVATE FAIL_NONE)
-    elseif (case STREQUAL "INVALID_SWITCH")
+    elseif (case STREQUAL "invalid_switch")
       target_compile_definitions(${target} PRIVATE FAIL_NONE FEXCEPT_OPTMPI_WITH_MPI=2)
     else ()
-      target_compile_definitions(${target} PRIVATE FAIL_${case} FEXCEPT_OPTMPI_WITH_MPI=${with_mpi})
+      target_compile_definitions(
+        ${target} PRIVATE FAIL_${ucase} FEXCEPT_OPTMPI_WITH_MPI=${with_mpi}
+      )
     endif ()
     add_test(
-      NAME optmpi_${mode}_compile_fail_${lcase}
+      NAME optmpi_${mode}_compile_fail_${case}
       COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target ${target}
     )
-    if (NOT case STREQUAL "NONE")
-      set_tests_properties(optmpi_${mode}_compile_fail_${lcase} PROPERTIES WILL_FAIL TRUE)
+    if (NOT case STREQUAL "none")
+      set_tests_properties(optmpi_${mode}_compile_fail_${case} PROPERTIES WILL_FAIL TRUE)
     endif ()
   endforeach ()
 endforeach ()

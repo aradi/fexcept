@@ -7,8 +7,8 @@
 !> Project A: always compiled in production mode (FEXCEPT_DEBUG=0), MPI routines
 module mpi_proj_a
   use mpi_f08, only : MPI_Comm, MPI_Comm_rank
-  use fexcept_mpi, only : exception_t, general_error_t, mpi_exception_frame_t,&
-      & mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE
+  use fexcept_mpi, only : exception_t, general_error_t, mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE,&
+      & mpi_exception_frame_t
   implicit none (type, external)
 
   private

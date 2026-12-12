@@ -11,14 +11,11 @@ function (fexcept_setup_build_type default_build_type)
   else ()
     if (NOT CMAKE_BUILD_TYPE)
       message(STATUS "Build type ${default_build_type} (default single-config)")
-      set(CMAKE_BUILD_TYPE "${default_build_type}" CACHE STRING "Build type" FORCE)
-      set_property(CACHE CMAKE_BUILD_TYPE PROPERTY HELPSTRING "Choose the type of build")
-      set_property(
-        CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release" "RelWithDebInfo"
-      )
+      set(CMAKE_BUILD_TYPE "${default_build_type}" CACHE STRING "Type of the build" FORCE)
     else ()
-      message(STATUS "FExcept: build type: ${CMAKE_BUILD_TYPE} (manually selected single-config)")
+      message(STATUS "Build type ${CMAKE_BUILD_TYPE} (manually selected single-config)")
     endif ()
+    set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release" "RelWithDebInfo")
   endif ()
 
 endfunction ()
@@ -33,7 +30,8 @@ endfunction ()
 #
 function (fexcept_setup_coarray_flags)
 
-  message(STATUS "Coarray flags: ${FEXCEPT_COARRAY_FLAGS} ${FEXCEPT_COARRAY_LINK_FLAGS}")
+  message(STATUS "Coarray flags: ${FEXCEPT_COARRAY_FLAGS}")
+  message(STATUS "Coarray link flags: ${FEXCEPT_COARRAY_LINK_FLAGS}")
 
   separate_arguments(FEXCEPT_COARRAY_COMPILE_OPTIONS NATIVE_COMMAND "${FEXCEPT_COARRAY_FLAGS}")
   separate_arguments(
@@ -70,15 +68,15 @@ end program check_coarray_teams
       message(FATAL_ERROR
         "Building a program with coarray teams failed with the coarray flags "
         "'${FEXCEPT_COARRAY_FLAGS}' and link flags '${FEXCEPT_COARRAY_LINK_FLAGS}'. Set "
-        "FEXCEPT_COARRAY_FLAGS (and FEXCEPT_COARRAY_LINK_FLAGS if needed), e.g. -fcoarray=shared "
-        "for gfortran 16 or newer, -coarray=shared for the Intel compilers, -coarray for NAG, or "
-        "-fcoarray=lib for gfortran with OpenCoarrays (with FEXCEPT_COARRAY_LINK_FLAGS=-lcaf_mpi)."
+        "FEXCEPT_COARRAY_FLAGS (and FEXCEPT_COARRAY_LINK_FLAGS if needed)"
         "\n"
         "Compilation output:\n${_compile_output}"
       )
     endif ()
     message(STATUS "Checking coarray teams - builds")
-    set(FEXCEPT_COARRAY_CHECKED_FLAGS "${_checked_flags}" CACHE INTERNAL "Successfully checked flags")
+    set(FEXCEPT_COARRAY_CHECKED_FLAGS
+      "${_checked_flags}" CACHE INTERNAL "Successfully checked flags"
+    )
   endif ()
 
   return(PROPAGATE FEXCEPT_COARRAY_COMPILE_OPTIONS FEXCEPT_COARRAY_LINK_OPTIONS)

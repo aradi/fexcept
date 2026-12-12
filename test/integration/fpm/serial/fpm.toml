@@ -7,9 +7,9 @@
 name = "fexcept_fpm_test_serial"
 
 [dependencies]
-fexcept = { path = "../../.." }
+fexcept = { path = "../../../.." }
 
 [[executable]]
 name = "simple"
-source-dir = "../../../example/serial"
+source-dir = "../../../../example/serial"
 main = "simple.F90"

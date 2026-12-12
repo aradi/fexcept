@@ -13,9 +13,9 @@ module fypp_optmpi_cases
 #:if FEXCEPT_OPTMPI_WITH_MPI
   use mpi_f08, only : MPI_Comm
 #:endif
-  use ${FEXCEPT_OPTMPI_MODULE}$, only : exception_t, general_error_t, exception_frame_t,&
-      & optmpi_exception_frame_t, down_frame_t => ${FEXCEPT_FRAME_TYPE}$,&
-      & optmpi_down_frame_t => ${FEXCEPT_OPTMPI_FRAME_TYPE}$
+  use ${FEXCEPT_OPTMPI_MODULE}$, only : down_frame_t => ${FEXCEPT_FRAME_TYPE}$, exception_frame_t,&
+      & exception_t, general_error_t, optmpi_down_frame_t => ${FEXCEPT_OPTMPI_FRAME_TYPE}$,&
+      & optmpi_exception_frame_t
   implicit none (type, external)
 
   private
@@ -105,14 +105,15 @@ program test_fypp_optmpi
 #:if FEXCEPT_OPTMPI_WITH_MPI
   use mpi_f08
 #:endif
-  use ${FEXCEPT_OPTMPI_MODULE}$, only : exception_t, peer_request_t, general_error_t,&
-      & optmpi_down_frame_t => ${FEXCEPT_OPTMPI_FRAME_TYPE}$
-  use fypp_optmpi_cases, only : comm_t, round_trip, expected_line
+  use ${FEXCEPT_OPTMPI_MODULE}$, only : exception_t, general_error_t,&
+      & optmpi_down_frame_t => ${FEXCEPT_OPTMPI_FRAME_TYPE}$, peer_request_t
+  use fypp_optmpi_cases, only : comm_t, expected_line, round_trip
   implicit none (type, external)
 
   type(comm_t) :: comm
   type(exception_t), allocatable :: exc
-  logical :: ok, all_ok
+  integer :: failstat
+  logical :: ok
 
 #:if FEXCEPT_OPTMPI_WITH_MPI
   call MPI_Init()
@@ -120,11 +121,11 @@ program test_fypp_optmpi
   call MPI_Comm_rank(comm%comm, comm%rank)
 #:endif
 
-  guard: block
+  excf_guard: block
     type(optmpi_down_frame_t) :: excf_down
     call round_trip(excf_down, comm)
     @:FEXCEPT_OPTMPI_CATCH(excf_down, exc)
-  end block guard
+  end block excf_guard
 
   ok = allocated(exc)
   if (ok) then
@@ -139,11 +140,12 @@ program test_fypp_optmpi
   end if
   if (.not. ok) write(*, "(a, i0, a)") "Rank ", comm%rank, ": unexpected exception status"
 
-  all_ok = ok
+  ! The test passes only if the result was as expected on all ranks (failure status 0 everywhere)
+  failstat = merge(0, 1, ok)
 #:if FEXCEPT_OPTMPI_WITH_MPI
-  call MPI_Allreduce(ok, all_ok, 1, MPI_LOGICAL, MPI_LAND, comm%comm)
+  call MPI_Allreduce(MPI_IN_PLACE, failstat, 1, MPI_INTEGER, MPI_MAX, comm%comm)
   call MPI_Finalize()
 #:endif
-  if (.not. all_ok) error stop 1
+  if (failstat /= 0) error stop 1
 
 end program test_fypp_optmpi

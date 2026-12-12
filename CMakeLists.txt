@@ -69,6 +69,31 @@ set(
   CACHE STRING
   "Sub-directory for installed Fortran module files (relative to CMAKE_INSTALL_LIBDIR)"
 )
+set(
+  FEXCEPT_TEST_MPI_NPROCS
+  4
+  CACHE STRING
+  "Number of MPI processes for the tests (only used for the MPI tests)"
+)
+set(
+  FEXCEPT_TEST_COARRAY_NIMAGES
+  4
+  CACHE STRING
+  "Number of images for the tests (only used for the coarray tests)"
+)
+set(
+  FEXCEPT_TEST_COARRAY_LAUNCHER
+  ""
+  CACHE STRING
+  "Launcher for the coarray tests (e.g. 'cafrun;-n;4' for OpenCoarrays, default: none)"
+)
+# Settings rarely needed by users (shown only in the advanced view of ccmake and cmake-gui)
+mark_as_advanced(
+  FEXCEPT_INSTALL_MODULEDIR
+  FEXCEPT_TEST_MPI_NPROCS
+  FEXCEPT_TEST_COARRAY_NIMAGES
+  FEXCEPT_TEST_COARRAY_LAUNCHER
+)
 
 #[=================================================================================================[
 #                  Project configuration                                                          #
@@ -96,6 +121,9 @@ endif ()
 ]=============================================================================]
 
 add_subdirectory(src)
+
+# Directory containing the Fypp include files (to be passed to Fypp via -I)
+set(FExcept_FYPP_INCLUDE_DIR "${PROJECT_SOURCE_DIR}/include")
 
 if (FEXCEPT_BUILD_EXAMPLES)
   add_subdirectory(example)
@@ -173,11 +201,12 @@ endif ()
 
 # Make project available for FetchContent
 if (NOT PROJECT_IS_TOP_LEVEL)
-  # Directory containing the Fypp include files (to be passed to Fypp via -I)
-  set(FExcept_FYPP_INCLUDE_DIR "${PROJECT_SOURCE_DIR}/include")
   return(
     PROPAGATE
-      FExcept_VERSION FExcept_VERSION_MAJOR FExcept_VERSION_MINOR FExcept_VERSION_PATCH
+      FExcept_VERSION
+      FExcept_VERSION_MAJOR
+      FExcept_VERSION_MINOR
+      FExcept_VERSION_PATCH
       FExcept_FYPP_INCLUDE_DIR
   )
 endif ()

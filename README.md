@@ -6,8 +6,8 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 
 # FExcept
 
-Library offering robust exception-like error handling for serial, MPI-parallel
-and coarray-parallel Fortran projects.
+Library offering modern and robust exception-like error handling for serial,
+MPI-parallel and coarray-parallel Fortran projects.
 
 Fortran has no built-in exceptions. The usual workaround, returning an error
 argument, is fragile because nothing forces the caller to look at it: an error
@@ -64,7 +64,7 @@ as its first statement, and raises errors into it if necessary.
 #include "fexcept.fpp"
 
 module my_library
-  use fexcept, only : exception_t, exception_frame_t, down_frame_t => FEXCEPT_FRAME_TYPE,&
+  use fexcept, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t, exception_t,&
       & general_error_t
 ...
 contains
@@ -172,6 +172,9 @@ FExcept is built and installed with CMake. The relevant options are:
 | `FEXCEPT_BUILD_EXAMPLES`    | `ON` for the top-level project | Builds the examples                                         |
 | `FEXCEPT_BUILD_TESTS`       | `ON` for the top-level project | Builds the tests (MPI and coarray tests only with `FEXCEPT_WITH_MPI` and `FEXCEPT_WITH_COARRAY`) |
 | `FEXCEPT_INSTALL`           | `ON` for the top-level project | Installs the libraries, module files and package files      |
+| `FEXCEPT_TEST_MPI_NPROCS`   | `4`                        | Number of MPI processes for the MPI tests                   |
+| `FEXCEPT_TEST_COARRAY_NIMAGES` | `4`                     | Number of images for the coarray tests                      |
+| `FEXCEPT_TEST_COARRAY_LAUNCHER` | empty                  | Launcher for the coarray tests (e.g. `cafrun;-n;4` for OpenCoarrays) |
 
 In order to build and install it, execute the following commands. Adjust the
 MPI and coarray settings and the installation prefix according to your needs:
@@ -242,9 +245,13 @@ Typically, they are enabled in Debug builds and disabled otherwise:
 target_compile_definitions(my_target PRIVATE FEXCEPT_DEBUG=$<CONFIG:Debug>)
 ```
 
-The projects in [example/serial](example/serial), [example/mpi](example/mpi)
-and [example/coarray](example/coarray) show complete setups. They can be built standalone against an installed FExcept
-(e.g. `cmake -S example/mpi -B build -DCMAKE_PREFIX_PATH=<prefix>`).
+The projects in [example/serial](example/serial), [example/mpi](example/mpi),
+[example/optmpi](example/optmpi) and [example/coarray](example/coarray) show
+complete setups. They can be built standalone against an installed FExcept
+(e.g. `cmake -S example/mpi -B build -DCMAKE_PREFIX_PATH=<prefix>`). Each project
+also contains `simple_fypp.fypp`, the Fypp variant of `simple.F90`, which is
+built if Fypp is found. The optional MPI examples are built with MPI disabled
+and, if FExcept was built with MPI support, also with MPI enabled.
 
 
 ### Using FExcept via pkg-config

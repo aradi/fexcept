@@ -69,8 +69,8 @@ passed through by another routine:
 
 module my_mpi_routines
   use mpi_f08, only : MPI_Comm, MPI_Comm_rank
-  use fexcept_mpi, only : exception_t, general_error_t, mpi_exception_frame_t,&
-      & mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE
+  use fexcept_mpi, only : exception_t, general_error_t, mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE,&
+      & mpi_exception_frame_t
   implicit none (type, external)
 
   private
@@ -126,10 +126,10 @@ to find out which rank has the most relevant information.
 #include "fexcept_mpi.fpp"
 
 program main
-  use mpi_f08, only : MPI_Init, MPI_Finalize, MPI_Comm_rank, MPI_Allreduce, MPI_COMM_WORLD,&
-      & MPI_IN_PLACE, MPI_2INTEGER, MPI_MAXLOC
-  use fexcept_mpi, only : error_t, exception_t, peer_request_t, stop_request_t,&
-      & mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE
+  use mpi_f08, only : MPI_2INTEGER, MPI_Allreduce, MPI_Comm_rank, MPI_COMM_WORLD, MPI_Finalize,&
+      & MPI_IN_PLACE, MPI_Init, MPI_MAXLOC
+  use fexcept_mpi, only : error_t, exception_t, mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE,&
+      & peer_request_t, stop_request_t
   use my_mpi_routines, only : pass_through
   implicit none (type, external)
 
@@ -140,11 +140,11 @@ program main
   call MPI_Init()
   call MPI_Comm_rank(MPI_COMM_WORLD, myrank)
 
-  guard: block
+  excf_guard: block
     type(mpi_down_frame_t) :: excf_down
     call pass_through(excf_down, MPI_COMM_WORLD)
     FEXCEPT_MPI_CATCH(excf_down, exc)
-  end block guard
+  end block excf_guard
 
   ! Since all ranks of the communicator (MPI_COMM_WORLD) always agree on whether they have an
   ! exception or not (but not necessarily on the type of the actual exception), this branch is

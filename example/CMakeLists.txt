@@ -4,6 +4,7 @@
 
 # Each example is a standalone project, which uses here the FExcept targets of this build
 add_subdirectory(serial)
+add_subdirectory(optmpi)
 if (FEXCEPT_WITH_MPI)
   add_subdirectory(mpi)
 endif ()

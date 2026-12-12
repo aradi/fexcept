@@ -1,5 +1,5 @@
-! Licensed under the BSD Zero Clause License:
-! may be freely copied, modified and used without attribution.
+! Licensed under the BSD Zero Clause License
+! May be freely copied, modified and used without attribution.
 ! SPDX-FileCopyrightText: The FExcept authors
 ! SPDX-License-Identifier: 0BSD
 
@@ -7,8 +7,8 @@
 
 !> Demonstrates the basic exception usage in a serial program
 program example_serial_simple
-  use fexcept, only : exception_t, exception_frame_t, general_error_t,&
-      & down_frame_t => FEXCEPT_FRAME_TYPE
+  use fexcept, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t, exception_t,&
+      & general_error_t
   implicit none (type, external)
 
   type(exception_t), allocatable :: exc
@@ -17,11 +17,11 @@ program example_serial_simple
   ! finishes. This makes sure that you get an error (in DEBUG mode) if the frame was not checked for
   ! an exception. The error occurs independently of whether the frame actually contained
   ! an exception or not.
-  guard: block
+  excf_guard: block
     type(down_frame_t) :: excf_down
     call main(excf_down)
     FEXCEPT_CATCH(excf_down, exc)
-  end block guard
+  end block excf_guard
 
   ! Check whether an exception occurred or not
   if (allocated(exc)) then

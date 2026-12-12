@@ -43,12 +43,18 @@ endfunction ()
 
 
 # The examples end with an (intentionally) unhandled exception, so their output is checked instead
-# of the exit code.
+# of the exit code. The Fypp variants of the examples are only built (and tested) if Fypp is found.
+find_program(FYPP_EXECUTABLE fypp)
 
 fexcept_add_example_build(serial)
 set(serial_examples
   "simple\;Message: Exception raised for demonstration\nLocation: [^\n]*simple.F90:[0-9]+"
 )
+if (FYPP_EXECUTABLE)
+  list(APPEND serial_examples
+    "simple_fypp\;Exception raised for demonstration\nLocation: [^\n]*simple_fypp.fypp:[0-9]+"
+  )
+endif ()
 foreach (example_and_regex IN LISTS serial_examples)
   list(GET example_and_regex 0 example)
   list(GET example_and_regex 1 regex)
@@ -65,12 +71,47 @@ foreach (example_and_regex IN LISTS serial_examples)
   fexcept_set_single_image(example_serial_${example})
 endforeach ()
 
+fexcept_add_example_build(optmpi)
+set(optmpi_examples simple)
+if (FYPP_EXECUTABLE)
+  list(APPEND optmpi_examples simple_fypp)
+endif ()
+set(optmpi_modes nompi)
+if (FEXCEPT_WITH_MPI)
+  list(APPEND optmpi_modes mpi)
+endif ()
+foreach (example IN LISTS optmpi_examples)
+  foreach (mode IN LISTS optmpi_modes)
+    set(name example_optmpi_${example}_${mode})
+    set(exe "${CMAKE_CURRENT_BINARY_DIR}/optmpi/${name}")
+    if (mode STREQUAL "mpi")
+      add_test(
+        NAME ${name}
+        COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${FEXCEPT_TEST_MPI_NPROCS}
+            ${MPIEXEC_PREFLAGS} "${exe}" ${MPIEXEC_POSTFLAGS}
+      )
+    else ()
+      add_test(NAME ${name} COMMAND "${exe}")
+      fexcept_set_single_image(${name})
+    endif ()
+    set_tests_properties(
+      ${name}
+      PROPERTIES
+      FIXTURES_REQUIRED example_optmpi_built
+      PASS_REGULAR_EXPRESSION "Message: Exception raised for demonstration"
+    )
+  endforeach ()
+endforeach ()
+
 if (FEXCEPT_WITH_MPI)
   fexcept_add_example_build(mpi)
   set(mpi_examples
     "simple\;Message: Exception raised for demonstration"
     "groups\;Message: Error on rank [0-9]+ of group [0-9]+"
   )
+  if (FYPP_EXECUTABLE)
+    list(APPEND mpi_examples "simple_fypp\;Message: Exception raised for demonstration")
+  endif ()
   foreach (example_and_regex IN LISTS mpi_examples)
     list(GET example_and_regex 0 example)
     list(GET example_and_regex 1 regex)
@@ -95,11 +136,15 @@ if (FEXCEPT_WITH_COARRAY)
     "simple\;Message: Exception raised for demonstration"
     "teams\;Message: Error on image [0-9]+ of team [0-9]+"
   )
+  if (FYPP_EXECUTABLE)
+    list(APPEND coarray_examples "simple_fypp\;Message: Exception raised for demonstration")
+  endif ()
   foreach (example_and_regex IN LISTS coarray_examples)
     list(GET example_and_regex 0 example)
     list(GET example_and_regex 1 regex)
     fexcept_add_coarray_test(
-      example_coarray_${example} "${CMAKE_CURRENT_BINARY_DIR}/coarray/example_coarray_${example}"
+      NAME example_coarray_${example}
+      COMMAND "${CMAKE_CURRENT_BINARY_DIR}/coarray/example_coarray_${example}"
     )
     set_tests_properties(
       example_coarray_${example}

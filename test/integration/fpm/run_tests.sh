@@ -27,7 +27,7 @@ profile="${1:-debug}"
 mode="${2:-serial}"
 
 testdir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-check_output="${testdir}/../scripts/check_output.py"
+check_output="${testdir}/../../scripts/check_output.py"
 
 fpm_args=(--profile "${profile}")
 if [[ "${profile}" == "debug" ]]; then

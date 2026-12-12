@@ -11,8 +11,8 @@
 #:mute
 #:include "fexcept.fypp"
 
-#:if not defined('FEXCEPT_MPI_FYPP_INCLUDED_')
-#:set FEXCEPT_MPI_FYPP_INCLUDED_ = True
+#:if not defined('FEXCEPT_MPI_FYPP_')
+#:set FEXCEPT_MPI_FYPP_ = True
 
 #! Type of the locally declared (downstream) MPI exception frames
 #:if FEXCEPT_DEBUG_MODE
@@ -26,7 +26,9 @@
 #! receiving an MPI exception frame as a dummy argument. The communicator must be the one over which
 #! the error status should be consistent (same on all ranks of the communicator).
 #:def FEXCEPT_MPI_INIT_FRAME(EXCF, COMM)
-call ${EXCF}$%init(${COMM}$, file="${_FILE_}$", line=${_LINE_}$)
+block
+  call ${EXCF}$%init(${COMM}$, file="${_FILE_}$", line=${_LINE_}$)
+end block
 #:enddef
 
 
@@ -34,17 +36,21 @@ call ${EXCF}$%init(${COMM}$, file="${_FILE_}$", line=${_LINE_}$)
 #! its communicator and returns if any of the ranks had an error. Collective operation, must be
 #! executed by all ranks of the communicator.
 #:def FEXCEPT_MPI_SYNC_RAISE_EXC(EXCF, EXC)
-call ${EXCF}$%sync_raise_exc(${EXC}$, file="${_FILE_}$", line=${_LINE_}$)
-if (${EXCF}$%has_exception()) return
+block
+  call ${EXCF}$%sync_raise_exc(${EXC}$, file="${_FILE_}$", line=${_LINE_}$)
+  if (${EXCF}$%has_exception()) return
+end block
 #:enddef
 
 
 #! Propagates the exception status of a downstream MPI exception frame into the upstream
-#! MPI exception frame and returns if there was an error. Collective operation, but communicates only
-#! if the communicators of the two exception frames differ.
+#! MPI exception frame and returns if there was an error. Collective operation, but communicates
+#! only if the communicators of the two exception frames differ.
 #:def FEXCEPT_MPI_SYNC_PROPAGATE(EXCF_DOWN, EXCF)
-call ${EXCF_DOWN}$%sync_propagate(${EXCF}$, file="${_FILE_}$", line=${_LINE_}$)
-if (${EXCF}$%has_exception()) return
+block
+  call ${EXCF_DOWN}$%sync_propagate(${EXCF}$, file="${_FILE_}$", line=${_LINE_}$)
+  if (${EXCF}$%has_exception()) return
+end block
 #:enddef
 
 
@@ -54,8 +60,10 @@ if (${EXCF}$%has_exception()) return
 #! communicates). If the serial routine is called on some ranks only, use FEXCEPT_CATCH within the
 #! rank-local branch and FEXCEPT_MPI_SYNC_RAISE_EXC after it instead.
 #:def FEXCEPT_MPI_SYNC_PROPAGATE_FROM_SERIAL(EXCF_DOWN, EXCF)
-call ${EXCF}$%sync_propagate_from_serial(${EXCF_DOWN}$, file="${_FILE_}$", line=${_LINE_}$)
-if (${EXCF}$%has_exception()) return
+block
+  call ${EXCF}$%sync_propagate_from_serial(${EXCF_DOWN}$, file="${_FILE_}$", line=${_LINE_}$)
+  if (${EXCF}$%has_exception()) return
+end block
 #:enddef
 
 
@@ -63,14 +71,18 @@ if (${EXCF}$%has_exception()) return
 #! routine) into an upstream serial exception frame and returns if there was an exception.
 #! Rank-local operation (no communication), as the exception status is already consistent.
 #:def FEXCEPT_MPI_PROPAGATE_TO_SERIAL(EXCF_DOWN, EXCF)
-call ${EXCF_DOWN}$%propagate_to_serial(${EXCF}$, file="${_FILE_}$", line=${_LINE_}$)
-if (${EXCF}$%has_exception()) return
+block
+  call ${EXCF_DOWN}$%propagate_to_serial(${EXCF}$, file="${_FILE_}$", line=${_LINE_}$)
+  if (${EXCF}$%has_exception()) return
+end block
 #:enddef
 
 
 #! Moves the exception (if any) of an MPI exception frame into an exception for local handling.
 #:def FEXCEPT_MPI_CATCH(EXCF_DOWN, EXC)
-call ${EXCF_DOWN}$%catch(${EXC}$, file="${_FILE_}$", line=${_LINE_}$)
+block
+  call ${EXCF_DOWN}$%catch(${EXC}$, file="${_FILE_}$", line=${_LINE_}$)
+end block
 #:enddef
 
 #:endif

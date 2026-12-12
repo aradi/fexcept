@@ -127,8 +127,8 @@ passed through by another routine:
 #include "fexcept_coarray.fpp"
 
 module my_coarray_routines
-  use fexcept_coarray, only : exception_t, general_error_t, caf_exception_frame_t,&
-      & caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE
+  use fexcept_coarray, only : caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE, caf_exception_frame_t,&
+      & exception_t, general_error_t
   implicit none (type, external)
 
   private
@@ -179,19 +179,19 @@ to find out which image has the most relevant information:
 #include "fexcept_coarray.fpp"
 
 program main
-  use fexcept_coarray, only : error_t, exception_t, peer_request_t, stop_request_t,&
-      & caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE
+  use fexcept_coarray, only : caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE, error_t, exception_t,&
+      & peer_request_t, stop_request_t
   use my_coarray_routines, only : pass_through
   implicit none (type, external)
 
   type(exception_t), allocatable :: exc
   integer :: severity, highest, reporting_image
 
-  guard: block
+  excf_guard: block
     type(caf_down_frame_t) :: excf_down
     call pass_through(excf_down)
     FEXCEPT_CAF_CATCH(excf_down, exc)
-  end block guard
+  end block excf_guard
 
   ! Since all images of the team (here the initial team) always agree on whether they have an
   ! exception or not (but not necessarily on the type of the actual exception), this branch is

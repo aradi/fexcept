@@ -7,7 +7,7 @@
 name = "fexcept_fpm_test_mpi"
 
 [dependencies]
-fexcept = { path = "../../..", features = ["mpi"] }
+fexcept = { path = "../../../..", features = ["mpi"] }
 mpi = "*"
 
 # Required by the MPI metapackage of fpm
@@ -17,10 +17,10 @@ implicit-external = true
 
 [[executable]]
 name = "simple"
-source-dir = "../../../example/mpi"
+source-dir = "../../../../example/mpi"
 main = "simple.F90"
 
 [[executable]]
 name = "groups"
-source-dir = "../../../example/mpi"
+source-dir = "../../../../example/mpi"
 main = "groups.F90"

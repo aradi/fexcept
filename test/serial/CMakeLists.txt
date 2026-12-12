@@ -42,28 +42,28 @@ endif ()
 
 
 # Misuses that must be rejected at compile time (in both modes);
-# NONE is the correct usage which should build without errors
+# none is the correct usage which should build without errors
 set(
   compile_fail_cases
-  NONE
-  RAISE_ERROR_WITH_EXC
-  RAISE_EXC_WITH_ERROR
-  RAISE_EXC_NONALLOC
+  none
+  raise_error_with_exc
+  raise_exc_with_error
+  raise_exc_nonalloc
 )
 foreach (case IN LISTS compile_fail_cases)
-  string(TOLOWER "${case}" lcase)
-  add_library(test_serial_compile_fail_${lcase} OBJECT EXCLUDE_FROM_ALL compile_fail.F90)
-  set_target_properties(test_serial_compile_fail_${lcase} PROPERTIES
-    Fortran_MODULE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/modules_${lcase}"
+  string(TOUPPER "${case}" ucase)
+  add_library(test_serial_compile_fail_${case} OBJECT EXCLUDE_FROM_ALL compile_fail.F90)
+  set_target_properties(test_serial_compile_fail_${case} PROPERTIES
+    Fortran_MODULE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/modules_${case}"
   )
-  target_compile_definitions(test_serial_compile_fail_${lcase} PRIVATE FAIL_${case})
-  target_link_libraries(test_serial_compile_fail_${lcase} PRIVATE fexcept)
+  target_compile_definitions(test_serial_compile_fail_${case} PRIVATE FAIL_${ucase})
+  target_link_libraries(test_serial_compile_fail_${case} PRIVATE fexcept)
   add_test(
-    NAME serial_compile_fail_${lcase}
-    COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target test_serial_compile_fail_${lcase}
+    NAME serial_compile_fail_${case}
+    COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target test_serial_compile_fail_${case}
   )
-  if (NOT case STREQUAL "NONE")
-    set_tests_properties(serial_compile_fail_${lcase} PROPERTIES WILL_FAIL TRUE)
+  if (NOT case STREQUAL "none")
+    set_tests_properties(serial_compile_fail_${case} PROPERTIES WILL_FAIL TRUE)
   endif ()
 endforeach ()
 

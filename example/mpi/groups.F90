@@ -1,5 +1,5 @@
-! Licensed under the BSD Zero Clause License:
-! may be freely copied, modified and used without attribution.
+! Licensed under the BSD Zero Clause License
+! May be freely copied, modified and used without attribution.
 ! SPDX-FileCopyrightText: The FExcept authors
 ! SPDX-License-Identifier: 0BSD
 
@@ -13,12 +13,13 @@
 !! synchronized over the global communicator, so that the ranks of group 1 (which did not have any
 !! error) return as well.
 !!
-!! Run it with at least 2 processes, e.g. mpirun -np 4 example_mpi_groups
+!! Run it with at least 2 processes. With 3 or more processes, group 0 also contains ranks without
+!! an error, which obtain a placeholder already within the group.
 !!
 program example_mpi_groups
   use mpi_f08
-  use fexcept_mpi, only : exception_t, error_t, general_error_t, mpi_exception_frame_t,&
-      & mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE
+  use fexcept_mpi, only : error_t, exception_t, general_error_t,&
+      & mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE, mpi_exception_frame_t
   implicit none (type, external)
 
   !> Number of groups to create
@@ -26,7 +27,6 @@ program example_mpi_groups
 
   type(MPI_Comm) :: comm
   type(exception_t), allocatable :: exc
-  character(1024) :: buffer
 
   call MPI_Init()
   comm = MPI_COMM_WORLD
@@ -35,23 +35,20 @@ program example_mpi_groups
   ! finishes. This makes sure that you get an error (in DEBUG mode) if the frame was not checked for
   ! an exception. The error occurs independently of whether the frame actually contained
   ! an exception or not.
-  guard: block
+  excf_guard: block
     type(mpi_down_frame_t) :: excf_down
     call main(excf_down, comm)
     FEXCEPT_MPI_CATCH(excf_down, exc)
-  end block guard
+  end block excf_guard
 
   if (allocated(exc)) then
     call write_rank_message("Exception occurred: ")
     call write_rank_message("Message: " // exc%error%as_string())
-    write(buffer, "(2a)") "Location: ", exc%location%as_string()
-    call write_rank_message(trim(buffer))
+    call write_rank_message("Location: " // exc%location%as_string())
   end if
 
   call MPI_Finalize()
-
   if (allocated(exc)) stop 1, quiet=.true.
-
 
 contains
 
@@ -70,14 +67,12 @@ contains
 
     type(MPI_Comm) :: groupcomm
     integer :: igroup
-    character(100) :: buffer
 
     FEXCEPT_MPI_INIT_FRAME(excf, globalcomm)
 
     ! Create subgroups of ranks
     call split_into_groups(globalcomm, ngroups, groupcomm, igroup)
-    write(buffer, "(a, i0)") "Working in group ", igroup
-    call write_rank_message(trim(buffer))
+    call write_rank_message("Working in group " // str(igroup))
 
     ! Only group 0 raises an error, group 1 finishes its work without any error
     call group_main(excf_down, groupcomm, igroup, raise=(igroup == 0))
@@ -113,8 +108,6 @@ contains
     ! Exception frame to be passed downstream (to the routines called from here)
     type(mpi_down_frame_t) :: excf_down
 
-    character(100) :: buffer
-
     FEXCEPT_MPI_INIT_FRAME(excf, groupcomm)
 
     call routine_with_exception(excf_down, groupcomm, igroup, raise=.false.)
@@ -124,8 +117,7 @@ contains
     call routine_with_exception(excf_down, groupcomm, igroup, raise=raise)
     FEXCEPT_MPI_SYNC_PROPAGATE(excf_down, excf)
 
-    write(buffer, "(a, i0, a)") "Group ", igroup, " finished without error"
-    call write_rank_message(trim(buffer))
+    call write_rank_message("Group " // str(igroup) // " finished without error")
 
   end subroutine group_main
 
@@ -149,16 +141,16 @@ contains
     type(exception_t), allocatable :: exc
 
     integer :: grouprank
-    character(100) :: buffer
+    character(:), allocatable :: message
 
     FEXCEPT_MPI_INIT_FRAME(excf, groupcomm)
 
     call MPI_Comm_rank(groupcomm, grouprank)
     if (raise .and. modulo(grouprank, 2) == 0) then
       ! Executed on some ranks of the group only: keep the error, do not return here
-      write(buffer, "(a, i0, a, i0)") "Error on rank ", grouprank, " of group ", igroup
+      message = "Error on rank " // str(grouprank) // " of group " // str(igroup)
       call write_rank_message("Creating error")
-      FEXCEPT_CREATE_EXC(exc, general_error_t(message=trim(buffer)))
+      FEXCEPT_CREATE_EXC(exc, general_error_t(message=message))
     end if
 
     ! Executed on all ranks of the group: synchronize within the group and return if necessary
@@ -207,5 +199,22 @@ contains
     write(*, "(i2.2, a, i3.3, 2a)") rank, ".", counter, "| ", msg
 
   end subroutine write_rank_message
+
+
+  !> Converts an integer to a string
+  pure function str(val) result(res)
+
+    !> Integer to convert
+    integer, intent(in) :: val
+
+    !> String representation of the integer
+    character(:), allocatable :: res
+
+    character(range(val) + 2) :: buffer
+
+    write(buffer, "(i0)") val
+    res = trim(buffer)
+
+  end function str
 
 end program example_mpi_groups
