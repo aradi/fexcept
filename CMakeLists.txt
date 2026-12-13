@@ -107,6 +107,15 @@ include(FExceptHelpers)
 
 fexcept_setup_build_type("RelWithDebInfo")
 
+# With coarray support, all programs using FExcept would become coarray programs, which may start
+# several images per MPI process (the sources reject this combination as well)
+if (FEXCEPT_WITH_MPI AND FEXCEPT_WITH_COARRAY)
+  message(FATAL_ERROR
+    "FEXCEPT_WITH_MPI and FEXCEPT_WITH_COARRAY can not be enabled at the same time. Use separate "
+    "FExcept builds for MPI and for coarray projects."
+  )
+endif ()
+
 if (FEXCEPT_WITH_MPI)
   find_package(MPI REQUIRED COMPONENTS Fortran)
 endif ()

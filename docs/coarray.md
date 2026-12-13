@@ -42,12 +42,6 @@ coarray frame is declared as `class(caf_exception_frame_t), intent(inout)`.
 Debug and production code can be mixed as described for the [serial
 exceptions](serial.md#mixing-debug-and-production-code).
 
-The propagation information is recorded in the same way as for the serial
-exceptions. All coarray macros which pass an exception upwards record a
-propagation step, as does `FEXCEPT_CAF_SYNC_RAISE_EXC` for the image-local
-exception. The recording of a placeholder exception starts at the
-synchronization point where it was created.
-
 
 ## Relation to the error handling of the coarray runtime
 
@@ -245,8 +239,8 @@ contains
 end program main
 ```
 
-See [example/coarray/simple.F90](../example/coarray/simple.F90) for a complete,
-runnable example.
+See [example/coarray/app/simple.F90](../example/coarray/app/simple.F90)
+for a complete, runnable example.
 
 
 ## Teams
@@ -259,7 +253,8 @@ over the parent team (the team of the upstream frame), so that the images of
 the other teams return as well:
 
 ```fortran
-  subroutine main(excf)
+  subroutine work_in_teams(excf)
+    use, intrinsic :: iso_fortran_env, only : team_type
     class(caf_exception_frame_t), intent(inout) :: excf
 
     type(caf_down_frame_t) :: excf_down
@@ -278,7 +273,7 @@ the other teams return as well:
     ! Synchronizes the status over the team of excf
     FEXCEPT_CAF_SYNC_PROPAGATE(excf_down, excf)
 
-  end subroutine main
+  end subroutine work_in_teams
 ```
 
 All macros which may return (`FEXCEPT_CAF_SYNC_RAISE_EXC`,
@@ -299,8 +294,8 @@ contain the same images, and the status is already consistent. Propagation
 through several levels of nested teams works in the same way, one level at a
 time.
 
-See [example/coarray/teams.F90](../example/coarray/teams.F90) for a complete,
-runnable example.
+See [example/coarray/app/teams.F90](../example/coarray/app/teams.F90)
+for a complete, runnable example.
 
 
 ## Crossing between serial and coarray frames
@@ -335,17 +330,18 @@ Crossing directly between MPI and coarray frames is not supported.
 
 ## Building code using coarray exceptions
 
-Coarray support must be enabled when building FExcept (see the
-[README](../README.md#building-and-installing-fexcept)). The library is compiled
-with the coarray flags of the compiler, and **all code using FExcept must be
+Coarray support must be enabled when building FExcept (see [Building and
+installing FExcept](installing.md)). The library is compiled with the coarray
+flags of the compiler, and **all code using FExcept must be
 compiled and linked with the same flags**. This includes code using only the
 serial exceptions: some compilers (e.g. gfortran) change the memory layout of
 derived types with allocatable components in coarray mode, so that objects
 compiled with and without coarray support can not be mixed. The CMake targets
-and the Meson dependencies of FExcept carry the flags, so that they are applied
-to the code linking against them automatically. With fpm, the flags must be set
-by the project using FExcept (see the
-[README](../README.md#using-fexcept-in-an-fpm-project)). As all code using FExcept
+of FExcept carry the flags, so that they are applied to the code linking against
+them automatically. With Meson and fpm, the flags must be set by the project
+using FExcept (see the [Meson](../README.md#using-fexcept-in-a-meson-project)
+and [fpm](../README.md#using-fexcept-in-an-fpm-project) sections of the
+README). As all code using FExcept
 becomes coarray code, MPI and coarray support can not be enabled in the same
 FExcept build.
 

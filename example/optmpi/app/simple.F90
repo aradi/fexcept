@@ -1,37 +1,45 @@
-#! Licensed under the BSD Zero Clause License
-#! May be freely copied, modified and used without attribution.
-#! SPDX-FileCopyrightText: The FExcept authors
-#! SPDX-License-Identifier: 0BSD
+! Licensed under the BSD Zero Clause License
+! May be freely copied, modified and used without attribution.
+! SPDX-FileCopyrightText: The FExcept authors
+! SPDX-License-Identifier: 0BSD
 
-#:include "fexcept_optmpi.fypp"
+#include "fexcept_optmpi.fpp"
 
-!> Demonstrates the basic usage of exceptions in code with optional MPI support (Fypp variant of
-!! simple.F90)
+!> Demonstrates the basic usage of exceptions in code with optional MPI support
 !!
-!! Preprocess it with the Fypp variable FEXCEPT_OPTMPI_WITH_MPI set to 1 (if building with MPI) or
-!! 0 (if building without MPI). Link it against FExcept::fexcept_mpi in the MPI case and against
-!! FExcept::fexcept in the non-MPI case.
+!! Compile it with FEXCEPT_OPTMPI_WITH_MPI defined as 1 (if building with MPI) or 0 (if building
+!! without MPI). Link it against FExcept::fexcept_mpi in the MPI case and against FExcept::fexcept
+!! in the non-MPI case.
 !!
 !! The even ranks raise an exception, the odd ones automatically obtain a placeholder. Without MPI,
 !! the only process (rank 0) raises an exception.
 !!
 !! Run the MPI-enabled version with at least 2 processes.
 !!
-program example_optmpi_simple_fypp
-#:if FEXCEPT_OPTMPI_WITH_MPI
+program example_optmpi_simple
+#if FEXCEPT_OPTMPI_WITH_MPI
   use mpi_f08, only : MPI_Comm, MPI_Comm_rank, MPI_COMM_WORLD, MPI_Finalize, MPI_Init
-#:endif
-  use ${FEXCEPT_OPTMPI_MODULE}$, only : down_frame_t => ${FEXCEPT_FRAME_TYPE}$, exception_frame_t,&
-      & exception_t, general_error_t, optmpi_down_frame_t => ${FEXCEPT_OPTMPI_FRAME_TYPE}$,&
+#endif
+  ! The module is named explicitly in both branches, as fpm determines the module dependencies
+  ! without expanding macros. With CMake or Meson, a single statement using the macro
+  ! FEXCEPT_OPTMPI_MODULE as module name would suffice instead.
+#if FEXCEPT_OPTMPI_WITH_MPI
+  use fexcept_optmpi_mpi, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t,&
+      & exception_t, general_error_t, optmpi_down_frame_t => FEXCEPT_OPTMPI_FRAME_TYPE,&
       & optmpi_exception_frame_t
+#else
+  use fexcept_optmpi_nompi, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t,&
+      & exception_t, general_error_t, optmpi_down_frame_t => FEXCEPT_OPTMPI_FRAME_TYPE,&
+      & optmpi_exception_frame_t
+#endif
   implicit none (type, external)
 
-  !> Communicator wrapper, existing in both modes
+  !> Communicator wrapper, existing with and without MPI
   type :: comm_t
-#:if FEXCEPT_OPTMPI_WITH_MPI
+#if FEXCEPT_OPTMPI_WITH_MPI
     !> MPI communicator
     type(MPI_Comm) :: comm
-#:endif
+#endif
     !> Rank of the process (always 0 without MPI)
     integer :: rank = 0
   end type comm_t
@@ -39,11 +47,11 @@ program example_optmpi_simple_fypp
   type(comm_t) :: comm
   type(exception_t), allocatable :: exc
 
-#:if FEXCEPT_OPTMPI_WITH_MPI
+#if FEXCEPT_OPTMPI_WITH_MPI
   call MPI_Init()
   comm%comm = MPI_COMM_WORLD
   call MPI_Comm_rank(comm%comm, comm%rank)
-#:endif
+#endif
 
   ! The block construct ensures that the exception frame goes out of scope before the program
   ! finishes. This makes sure that you get an error (in DEBUG mode) if the frame was not checked for
@@ -52,7 +60,7 @@ program example_optmpi_simple_fypp
   excf_guard: block
     type(optmpi_down_frame_t) :: excf_down
     call main(excf_down, comm)
-    @:FEXCEPT_OPTMPI_CATCH(excf_down, exc)
+    FEXCEPT_OPTMPI_CATCH(excf_down, exc)
   end block excf_guard
 
   if (allocated(exc)) then
@@ -61,9 +69,9 @@ program example_optmpi_simple_fypp
     call write_rank_message(comm, "Location: " // exc%location%as_string())
   end if
 
-#:if FEXCEPT_OPTMPI_WITH_MPI
+#if FEXCEPT_OPTMPI_WITH_MPI
   call MPI_Finalize()
-#:endif
+#endif
   if (allocated(exc)) stop 1, quiet=.true.
 
 contains
@@ -84,17 +92,17 @@ contains
 
     ! The upstream exception frame must be initialized as the first statement of the routine. The
     ! communicator is only used if MPI is enabled.
-    @:FEXCEPT_OPTMPI_INIT_FRAME(excf, comm%comm)
+    FEXCEPT_OPTMPI_INIT_FRAME(excf, comm%comm)
 
     call write_rank_message(comm, "Calling a serial routine, which might raise an exception")
     call serial_routine(excf_down_serial, raise=.false.)
     ! Synchronizes the status of the serial frame over all ranks (if MPI is enabled)
-    @:FEXCEPT_OPTMPI_SYNC_PROPAGATE_FROM_SERIAL(excf_down_serial, excf)
+    FEXCEPT_OPTMPI_SYNC_PROPAGATE_FROM_SERIAL(excf_down_serial, excf)
 
     call write_rank_message(&
         & comm, "Calling a collective routine with the exception being raised on some ranks")
     call collective_routine(excf_down, comm)
-    @:FEXCEPT_OPTMPI_SYNC_PROPAGATE(excf_down, excf)
+    FEXCEPT_OPTMPI_SYNC_PROPAGATE(excf_down, excf)
 
     call write_rank_message(&
         & comm, "You should not see this, as the raised exception has already been propagated")
@@ -112,10 +120,10 @@ contains
     !> Whether the routine should raise an exception
     logical, intent(in) :: raise
 
-    @:FEXCEPT_INIT_FRAME(excf)
+    FEXCEPT_INIT_FRAME(excf)
 
     if (raise) then
-      @:FEXCEPT_RAISE_ERROR(excf, general_error_t(message="Exception raised in serial routine"))
+      FEXCEPT_RAISE_ERROR(excf, general_error_t(message="Exception raised in serial routine"))
     end if
 
   end subroutine serial_routine
@@ -133,20 +141,20 @@ contains
     ! Rank-local exception (unallocated if there is none)
     type(exception_t), allocatable :: exc
 
-    @:FEXCEPT_OPTMPI_INIT_FRAME(excf, comm%comm)
+    FEXCEPT_OPTMPI_INIT_FRAME(excf, comm%comm)
 
     if (modulo(comm%rank, 2) == 0) then
       ! The exception is kept locally and synchronized at the next opportunity. Do not return before
       ! the synchronization, as the exception would be lost.
       call write_rank_message(comm, "Creating exception")
-      @:FEXCEPT_CREATE_EXC(exc, general_error_t(message="Exception raised for demonstration"))
+      FEXCEPT_CREATE_EXC(exc, general_error_t(message="Exception raised for demonstration"))
     else
       call write_rank_message(comm, "No error on this rank")
     end if
 
     ! This line is executed by all ranks: synchronize and raise if an error occurred (an exc
     ! instance was allocated) on any of them.
-    @:FEXCEPT_OPTMPI_SYNC_RAISE_EXC(excf, exc)
+    FEXCEPT_OPTMPI_SYNC_RAISE_EXC(excf, exc)
     call write_rank_message(comm, "After raising (only seen if no rank raised an error)")
 
   end subroutine collective_routine
@@ -168,4 +176,4 @@ contains
 
   end subroutine write_rank_message
 
-end program example_optmpi_simple_fypp
+end program example_optmpi_simple

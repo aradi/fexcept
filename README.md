@@ -16,6 +16,17 @@ a production run. FExcept fixes this by providing exception frames, which are
 passed to all routines that can fail. The frames check at run time that the
 exceptions are handled correctly, even when no exception actually occurs.
 
+**Contents:** [Design principles](#design-principles) · [Quick
+start](#quick-start) · [Examples](#examples) · [Requirements](#requirements) ·
+[Obtaining FExcept](#obtaining-fexcept) ·
+[Using FExcept](#using-fexcept) ([CMake](#using-fexcept-in-a-cmake-project),
+[pkg-config](#using-fexcept-via-pkg-config),
+[Meson](#using-fexcept-in-a-meson-project),
+[fpm](#using-fexcept-in-an-fpm-project),
+[Fypp](#using-fexcept-with-the-fypp-preprocessor)) · [General
+remarks](#general-remarks-on-compiling-code-using-fexcept) ·
+[Documentation](#documentation) · [License](#license)
+
 
 ## Design principles
 
@@ -149,70 +160,82 @@ mode, **even if no exception was actually raised**. Whether these checks are
 carried out is decided by `FEXCEPT_FRAME_TYPE`, which resolves to different
 types depending on whether the code using FExcept is built in debug or
 production mode. Debug mode is selected by defining `FEXCEPT_DEBUG=1` when
-preprocessing.
+compiling/preprocessing. The mode (debug or production) is chosen per source
+file, independently of the build type of the build system, although it is
+usually set according to it (e.g. debug mode in Debug builds).
+
+When catching in the main program, declare the downstream frame within a
+`block` construct: variables of the main program are not finalized, so the
+frame would escape the checks otherwise (see [the example in Serial
+exceptions](docs/serial.md#usage)).
 
 See the documentation about [Serial exceptions](docs/serial.md), [MPI
 exceptions](docs/mpi.md) and [Coarray exceptions](docs/coarray.md) for the
-details. Code which can be compiled both with and without MPI can use the
-[Optional MPI exceptions](docs/optmpi.md) to avoid preprocessor branches at the
-exception handling statements.
+details, and [FExcept at a glance](docs/cheatsheet.md) for a compact overview
+of all macros and rules. Existing code using error status arguments can be
+converted as described in [Converting code using error
+arguments](docs/serial.md#converting-code-using-error-arguments). Code which
+can be compiled both with and without MPI can use the [Optional MPI
+exceptions](docs/optmpi.md) to avoid preprocessor branches at the exception
+handling statements.
 
 
-## Building and installing FExcept
+## Examples
 
-FExcept is built and installed with CMake. The relevant options are:
+The folder [example/](example) contains complete projects, which can be built
+with CMake, Meson and fpm, and can be used as templates for your own projects:
 
-| Option | Default | Meaning |
-|--------|---------|---------|
-| `CMAKE_BUILD_TYPE` | `RelWithDebInfo` | `Debug` enables the debug checks in the tests and examples. **Note:** Use `Debug` only when developing FExcept itself. Consumers should use a production build of the library, whether or not they enable the debug checks in their own code. |
-| `FEXCEPT_WITH_MPI`          | `OFF`                      | Builds the MPI exceptions (`fexcept_mpi`)                   |
-| `FEXCEPT_WITH_COARRAY`      | `OFF`                      | Builds the coarray exceptions (`fexcept_coarray`). All FExcept libraries are then compiled with the coarray flags. Can not be combined with `FEXCEPT_WITH_MPI`. |
-| `FEXCEPT_COARRAY_FLAGS`     | empty (no defaults)        | Compiler and linker flags enabling coarrays, which select the coarray runtime (e.g. `-fcoarray=shared` for gfortran 16 or newer, `-coarray=shared` for the Intel compilers, `-coarray` for NAG). Must be set, unless the compiler needs no flags. |
-| `FEXCEPT_COARRAY_LINK_FLAGS` | empty                     | Additional linker flags for coarray programs (e.g. `-lcaf_mpi` for gfortran with OpenCoarrays and `FEXCEPT_COARRAY_FLAGS=-fcoarray=lib`) |
-| `FEXCEPT_BUILD_EXAMPLES`    | `ON` for the top-level project | Builds the examples                                         |
-| `FEXCEPT_BUILD_TESTS`       | `ON` for the top-level project | Builds the tests (MPI and coarray tests only with `FEXCEPT_WITH_MPI` and `FEXCEPT_WITH_COARRAY`) |
-| `FEXCEPT_INSTALL`           | `ON` for the top-level project | Installs the libraries, module files and package files      |
-| `FEXCEPT_TEST_MPI_NPROCS`   | `4`                        | Number of MPI processes for the MPI tests                   |
-| `FEXCEPT_TEST_COARRAY_NIMAGES` | `4`                     | Number of images for the coarray tests                      |
-| `FEXCEPT_TEST_COARRAY_LAUNCHER` | empty                  | Launcher for the coarray tests (e.g. `cafrun;-n;4` for OpenCoarrays) |
+| Folder | Programs | Demonstrates |
+|--------|----------|--------------|
+| [example/serial](example/serial) | `simple` | Serial exceptions |
+| [example/mpi](example/mpi) | `simple`, `groups` | MPI exceptions, propagation from a sub-communicator |
+| [example/optmpi](example/optmpi) | `simple` | Optional MPI exceptions (code compiled with and without MPI) |
+| [example/coarray](example/coarray) | `simple`, `teams` | Coarray exceptions, propagation out of a team |
 
-In order to build and install it, execute the following commands. Adjust the
-MPI and coarray settings and the installation prefix according to your needs:
 
-```sh
-cmake -B _build -DCMAKE_BUILD_TYPE=Release -DFEXCEPT_WITH_MPI=ON -DCMAKE_INSTALL_PREFIX=<prefix>
-cmake --build _build
-cmake --install _build
-```
+## Requirements
 
-The installation contains the libraries (`fexcept`, and `fexcept_mpi` and
-`fexcept_coarray` if built with MPI and coarray support), the module files (in
-`<libdir>/modules`, adjustable via `FEXCEPT_INSTALL_MODULEDIR`), the include
-files `fexcept.*`, `fexcept_mpi.*` and `fexcept_optmpi.*` (and `fexcept_coarray.*`
-if built with coarray support) in `<prefix>/include`, CMake package files and
-pkg-config files.
+* **Fortran compiler:** the compiler must support Fortran 2018, including the
+  finalization of derived types, on which the debug checks rely. FExcept is
+  tested with gfortran 16, Intel ifx 2026 and NAG Fortran 7.2.
 
-With coarray support enabled, set the coarray flags explicitly, unless your
-compiler needs none (no defaults are chosen, so that the coarray runtime is
-always selected deliberately), e.g.:
+* **Build system:** CMake 3.25 or newer; Meson 1.1 or newer; fpm 0.14 or
+  newer. Incorporating FExcept in make-based projects via pkg-config should
+  also be straightforward.
 
-```sh
-cmake -B _build -DFEXCEPT_WITH_COARRAY=ON -DFEXCEPT_COARRAY_FLAGS=-fcoarray=shared ...
-```
+* **MPI exceptions (optional):** an MPI library providing the `mpi_f08` module
+  (tested with Open MPI and MPICH).
 
-The configuration checks whether a program using coarray teams can be built with
-the coarray flags. As **all code using a
-coarray enabled FExcept must be compiled and linked with the same coarray
-flags** (see [Coarray exceptions](docs/coarray.md#building-code-using-coarray-exceptions)),
-build separate FExcept installations for coarray and non-coarray projects. For
-the same reason, MPI and coarray support can not be enabled in the same build.
+* **Coarray exceptions (optional):** a compiler supporting coarray teams.
+
+* **Fypp (optional):** only needed for projects using the Fypp include files.
+
+
+## Obtaining FExcept
+
+FExcept can be obtained in the following ways:
+
+* **Via the build system of your project:** CMake (via `FetchContent`), Meson
+  (via a wrap file) and fpm can fetch and build FExcept automatically as part
+  of the build of your project (see [Using FExcept](#using-fexcept)).
+
+* **As a conda package:** the serial and the MPI variant will be available via
+  conda after the first public release.
+
+* **By building and installing it from source** with CMake (see [Building and
+  installing FExcept](docs/installing.md)).
+
+FExcept exists in three variants: serial (library `fexcept`), MPI (additional
+library `fexcept_mpi`) and coarray (additional library `fexcept_coarray`).
+**MPI and coarray support can not be combined in one FExcept build.** Use
+separate FExcept builds for MPI and for coarray projects.
 
 
 ## Using FExcept
 
 ### Using FExcept in a CMake project
 
-Either install FExcept and find it as a package
+Either find an already installed FExcept library as a package
 
 ```cmake
 find_package(FExcept REQUIRED)                      # serial exceptions only
@@ -220,8 +243,24 @@ find_package(FExcept REQUIRED COMPONENTS mpi)       # with MPI exceptions
 find_package(FExcept REQUIRED COMPONENTS coarray)   # with coarray exceptions
 ```
 
-or include its source tree into your project (e.g. via `FetchContent` or
-`add_subdirectory()`). Then link your targets against `FExcept::fexcept`,
+or include its source tree into your project, e.g. via `FetchContent`:
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(
+  FExcept
+  GIT_REPOSITORY https://github.com/aradi/fexcept.git
+  GIT_TAG 0.1.0
+)
+set(FEXCEPT_WITH_MPI ON)  # only if the MPI exceptions are needed
+FetchContent_MakeAvailable(FExcept)
+```
+
+The build options of FExcept (see [Building and installing
+FExcept](docs/installing.md)) can be set as variables before
+`FetchContent_MakeAvailable()`.
+
+In both cases, link your targets against `FExcept::fexcept`,
 `FExcept::fexcept_mpi` or `FExcept::fexcept_coarray` (the latter two include
 the former):
 
@@ -229,32 +268,48 @@ the former):
 target_link_libraries(my_target PRIVATE FExcept::fexcept_mpi)
 ```
 
-Code using the [optional MPI exceptions](docs/optmpi.md) links against
-`FExcept::fexcept_mpi` if compiled with MPI, and against `FExcept::fexcept`
-otherwise.
+Code using the [optional MPI exceptions](docs/optmpi.md) should define
+`FEXCEPT_OPTMPI_WITH_MPI` as 1 and link against `FExcept::fexcept_mpi` if
+compiled with MPI, and define it as 0 and link against `FExcept::fexcept`
+otherwise:
+
+```cmake
+if (MyProject_WITH_MPI)
+  target_compile_definitions(my_target PRIVATE FEXCEPT_OPTMPI_WITH_MPI=1)
+  target_link_libraries(my_target PRIVATE FExcept::fexcept_mpi)
+else ()
+  target_compile_definitions(my_target PRIVATE FEXCEPT_OPTMPI_WITH_MPI=0)
+  target_link_libraries(my_target PRIVATE FExcept::fexcept)
+endif ()
+```
 
 The FExcept targets provide the library, the module files and the include
 directory containing the include files to the targets linking against them. In
 a coarray enabled FExcept, they also provide the coarray compile flags (for
-Fortran sources) and link flags (for executables). You
-can enable the debug-mode checks for your target by defining `FEXCEPT_DEBUG`.
-Typically, they are enabled in Debug builds and disabled otherwise:
+Fortran sources) and link flags (for executables).
+
+You can enable the debug-mode checks for your target by defining
+`FEXCEPT_DEBUG`. Typically, they are enabled in Debug builds and disabled
+otherwise:
 
 ```cmake
 # Enable exception handling checks for my_target in Debug builds
 target_compile_definitions(my_target PRIVATE FEXCEPT_DEBUG=$<CONFIG:Debug>)
 ```
 
-The projects in [example/serial](example/serial), [example/mpi](example/mpi),
-[example/optmpi](example/optmpi) and [example/coarray](example/coarray) show
-complete setups. They can be built standalone against an installed FExcept
-(e.g. `cmake -S example/mpi -B build -DCMAKE_PREFIX_PATH=<prefix>`). Each project
-also contains `simple_fypp.fypp`, the Fypp variant of `simple.F90`, which is
-built if Fypp is found. The optional MPI examples are built with MPI disabled
-and, if FExcept was built with MPI support, also with MPI enabled.
+The folders [example/serial](example/serial), [example/mpi](example/mpi),
+[example/optmpi](example/optmpi) and [example/coarray](example/coarray) contain
+complete CMake projects.
 
 
 ### Using FExcept via pkg-config
+
+For an installed FExcept (see [Building and installing
+FExcept](docs/installing.md)), obtain the flags via pkg-config.
+If FExcept was not installed into a standard location, add its pkg-config
+directory to the search path first (e.g. `export
+PKG_CONFIG_PATH=<prefix>/lib/pkgconfig:$PKG_CONFIG_PATH`; the library directory
+may also be `lib64`, depending on your system):
 
 ```sh
 mpifort $(pkg-config --cflags fexcept_mpi) my_code.F90 $(pkg-config --libs fexcept_mpi)
@@ -270,17 +325,23 @@ the coarray flags as well (use `fexcept_coarray` for the coarray exceptions).
 
 ### Using FExcept in a Meson project
 
-FExcept contains a minimal Meson build, which builds only the libraries (no
-tests or examples), so that Meson projects can use FExcept as a subproject (e.g.
-via a wrap file in `subprojects/`):
+Meson projects can use FExcept as a subproject (e.g. via a wrap file in
+`subprojects/`). For the serial exceptions:
+
+```meson
+fexcept_dep = dependency('fexcept', fallback: ['fexcept', 'fexcept_dep'])
+```
+
+For the MPI exceptions:
 
 ```meson
 fexcept_dep = dependency('fexcept', fallback: ['fexcept', 'fexcept_dep'],
-                         default_options: ['mpi=true'])  # only if MPI is needed
+                         default_options: ['mpi=true'])
 fexcept_mpi_dep = dependency('fexcept_mpi', fallback: ['fexcept', 'fexcept_mpi_dep'])
+mpi_dep = dependency('mpi', language: 'fortran')
 ```
 
-or, for the coarray exceptions:
+For the coarray exceptions:
 
 ```meson
 coarray_flags = ['-fcoarray=shared']  # the coarray flags of your project
@@ -294,72 +355,64 @@ fexcept_coarray_dep = dependency('fexcept_coarray', fallback: ['fexcept', 'fexce
 Meson uses an installed FExcept (found via pkg-config) if available, and builds
 the subproject otherwise. The MPI library is built only if the (boolean) `mpi`
 option is set. Pass it with the first `dependency()` call which uses the
-subproject (or set it via `-Dfexcept:mpi=true`). The dependencies provide the library,
-the module files and the directory of the include files, so that
-`#include "fexcept.fpp"` (or `"fexcept_mpi.fpp"`) works in your sources without
-further settings. Define `FEXCEPT_DEBUG=1` (e.g. via `fortran_args`) to compile
-your code in debug mode. Should you need the path of the include directory
-explicitly, it is available as `fexcept_dep.get_variable('includedir')`. When
-using an installed FExcept, `fexcept_mpi` does not contain the MPI flags: add
-`dependency('mpi', language: 'fortran')` to your target as well.
+subproject (or set it via `-Dfexcept:mpi=true`). The dependencies provide the
+library, the module files and the directory of the include files, so that
+`#include "fexcept.fpp"` (or `#include "fexcept_mpi.fpp"`) works in your sources
+without further settings. Define `FEXCEPT_DEBUG=1` (e.g. via `fortran_args`) to
+compile your code in debug mode. Should you need the path of the include
+directory explicitly, it is available as
+`fexcept_dep.get_variable('includedir')`. Link your MPI targets against
+`mpi_dep` as well, as `fexcept_mpi` does not contain the MPI flags when using an
+installed FExcept.
 
-The coarray library is built only if the (boolean) `coarray` option is set.
-Pass the compiler flags your project uses for coarrays via the option
-`coarray_flags`
-(e.g. `-fcoarray=shared` for gfortran, `-coarray=shared` for ifx, `-coarray` for
-NAG; empty only if your compiler needs no flags). FExcept compiles its libraries
-with them, but its dependencies do not carry them: **your project must compile
-and link all its code with the same coarray flags** (e.g. via
-`add_project_arguments()` and `add_project_link_arguments()` as above), and link
-the coarray runtime into the executables (e.g. `-lcaf_mpi` for OpenCoarrays).
-(If you use Meson's built-in `coarray` dependency, note that it falls back to
-single-image mode for gfortran and does not support ifx.) The `mpi` and
-`coarray` options can not be set at the same time.
+The coarray library is built only if the (boolean) `coarray` option is set. Pass
+the compiler flags your project uses for coarrays via the option
+`coarray_flags`. FExcept compiles its libraries with them, but its dependencies
+do not carry them: **your project must compile and link all its code with the
+same coarray flags** (e.g. via `add_project_arguments()` and
+`add_project_link_arguments()` as above), and link the coarray runtime into the
+executables (e.g. `-lcaf_mpi` for OpenCoarrays). The `mpi` and `coarray` options
+can not be set at the same time.
+
+The folders [example/serial](example/serial), [example/mpi](example/mpi),
+[example/optmpi](example/optmpi) and [example/coarray](example/coarray) contain
+complete Meson projects.
+
 
 ### Using FExcept in an fpm project
 
 FExcept can be used as a dependency in projects built with the [Fortran package
-manager](https://fpm.fortran-lang.org) (fpm 0.13 or newer). fpm builds only the
-library (no tests or examples). Request the `mpi` feature if you need the MPI
-exceptions:
+manager](https://fpm.fortran-lang.org) (fpm 0.14 or newer). Request the `mpi`
+feature if you need the MPI exceptions:
 
 ```toml
 [dependencies]
-fexcept = { git = "<FExcept repository URL>", tag = "<version>" }                     # serial
-fexcept = { git = "<FExcept repository URL>", tag = "<version>", features = ["mpi"] } # with MPI
+fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "0.1.0" }                     # serial
+fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "0.1.0", features = ["mpi"] } # with MPI
 ```
 
 The dependency provides the module files and the directory of the include files,
-so that `#include "fexcept.fpp"` (or `"fexcept_mpi.fpp"`) works in your sources
-without further settings. Define `FEXCEPT_DEBUG=1` to compile your code in debug
-mode, either permanently in your manifest (`macros = ["FEXCEPT_DEBUG=1"]` in the
-`[preprocess.cpp]` table) or for a given build (e.g. `fpm build --profile debug
---flag "-DFEXCEPT_DEBUG=1"`). Projects using the MPI exceptions need the MPI
-metapackage of fpm themselves, which requires implicit typing and implicit
-external interfaces to be allowed:
+so that `#include "fexcept.fpp"` (or `#include "fexcept_mpi.fpp"`) works in your
+sources without further settings. Define `FEXCEPT_DEBUG=1` to compile your code
+in debug mode, either permanently in your manifest (`macros =
+["FEXCEPT_DEBUG=1"]` in the `[preprocess.cpp]` table) or for a given build (e.g.
+`fpm build --profile debug --flag "-DFEXCEPT_DEBUG=1"`). Projects using the MPI
+exceptions need the MPI metapackage of fpm themselves:
 
 ```toml
 [dependencies]
-fexcept = { git = "<FExcept repository URL>", tag = "<version>", features = ["mpi"] }
+fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "0.1.0", features = ["mpi"] }
 mpi = "*"
-
-[fortran]
-implicit-typing = true
-implicit-external = true
 ```
 
-Run MPI programs via `fpm run --runner "mpiexec -n 4"`.
-
-Request the `coarray` feature if you need the coarray exceptions (it can not be
-combined with the `mpi` feature). fpm ignores
+Request the `coarray` feature if you need the coarray exceptions. fpm ignores
 the compiler and linker flags set by dependencies, so your project must set the
-coarray flags itself for all compilers it supports. As `--profile` and
-`--features` can not be combined in fpm, enable the coarray flags via a feature
-included in the profiles:
+coarray flags itself for all compilers it supports. Enable the coarray flags via
+a feature included in the profiles:
 
 ```toml
 [dependencies]
-fexcept = { git = "<FExcept repository URL>", tag = "<version>", features = ["coarray"] }
+fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "0.1.0", features = ["coarray"] }
 
 [features]
 coarray.gfortran.flags = "-fcoarray=shared"
@@ -372,22 +425,65 @@ debug = ["debug", "coarray"]
 release = ["release", "coarray"]
 ```
 
-Set the number of images via the environment of the coarray runtime (e.g.
-`GFORTRAN_NUM_IMAGES=4 fpm run`).
+Code using the [optional MPI exceptions](docs/optmpi.md) needs two adjustments
+for fpm:
+
+* fpm determines the module dependencies of the sources without expanding
+  macros, so the module can not be selected via the macro
+  `FEXCEPT_OPTMPI_MODULE`. Name it explicitly in both branches instead:
+
+  ```fortran
+  #if FEXCEPT_OPTMPI_WITH_MPI
+    use fexcept_optmpi_mpi, only : ...
+  #else
+    use fexcept_optmpi_nompi, only : ...
+  #endif
+  ```
+
+* fpm does not allow declaring a dependency both in `[dependencies]` and within
+  a feature, so a feature of your project can not enable the `mpi` feature of
+  FExcept on top of a general FExcept dependency. Declare FExcept only within
+  two features of your project selecting whether MPI is used, once without and
+  once with its `mpi` feature. As `--profile` and `--features` can not be
+  combined, select the combination via profiles, each combining a build profile
+  with one of these features:
+
+  ```toml
+  [features.nompi]
+  dependencies.fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "0.1.0" }
+  preprocess.cpp.macros = ["FEXCEPT_OPTMPI_WITH_MPI=0"]
+
+  [features.mpi]
+  dependencies.fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "0.1.0", features = ["mpi"] }
+  dependencies.mpi = "*"
+  preprocess.cpp.macros = ["FEXCEPT_OPTMPI_WITH_MPI=1"]
+  fortran.implicit-typing = true      # required by the MPI metapackage
+  fortran.implicit-external = true
+
+  [profiles]
+  debug-nompi = ["debug", "nompi"]
+  debug-mpi = ["debug", "mpi"]
+  ```
+
+  Then build with e.g. `fpm build --profile debug-mpi`.
+
+The folders [example/serial](example/serial), [example/mpi](example/mpi),
+[example/optmpi](example/optmpi) and [example/coarray](example/coarray) contain
+complete fpm projects.
 
 
 ### Using FExcept with the Fypp preprocessor
 
 Projects using the [Fypp](https://github.com/aradi/fypp) preprocessor can use
 the include files `fexcept.fypp`, `fexcept_mpi.fypp`, `fexcept_optmpi.fypp` and
-`fexcept_coarray.fypp` instead of the fpp include files. They provide the same macros and variables as their fpp-based
-counterparts. The debug mode is selected via the Fypp variable `FEXCEPT_DEBUG`
-when preprocessing (e.g. `fypp -DFEXCEPT_DEBUG=1`).
+`fexcept_coarray.fypp` instead of the fpp include files. They provide the same
+macros and variables as their fpp-based counterparts. The debug mode is selected
+via the Fypp variable `FEXCEPT_DEBUG` when preprocessing (e.g. `fypp
+-DFEXCEPT_DEBUG=1`).
 
 Pass the directory of the include files to Fypp via `-I`. It is available as
 
-* `FExcept_FYPP_INCLUDE_DIR` in CMake (set by `find_package(FExcept)`, and also
-  if FExcept is included via `FetchContent` or `add_subdirectory()`),
+* `FExcept_FYPP_INCLUDE_DIR` in CMake,
 * `pkg-config --variable=includedir fexcept` for an installed FExcept,
 * `fexcept_dep.get_variable('includedir')` in Meson.
 
@@ -412,19 +508,18 @@ add_custom_command(
 
 * **One FExcept library per executable.** All code linked into an executable
   must use the same FExcept library (same version, compiled with the same
-  compiler), as there can be only one `fexcept` (and `fexcept_mpi` and
-  `fexcept_coarray`) module.
+  compiler).
 
 * **Preprocessing.** The macros are fpp-style macros provided in the include
   files `fexcept.fpp` (serial exceptions), `fexcept_mpi.fpp` (MPI exceptions),
   `fexcept_optmpi.fpp` (optional MPI exceptions) and `fexcept_coarray.fpp`
   (coarray exceptions). The latter three include `fexcept.fpp`
-  (`fexcept_optmpi.fpp` also includes `fexcept_mpi.fpp`). All popular Fortran compilers can
-  handle those macros intrinsically, so no extra preprocessing step is
-  necessary. Make sure that your source files are preprocessed: either give
-  them the `.F90` (capital F) extension or pass the preprocessor flag of your
-  compiler. Projects using Fypp can use the corresponding `.fypp` include files
-  instead.
+  (`fexcept_optmpi.fpp` also includes `fexcept_mpi.fpp`). All popular Fortran
+  compilers can handle those macros intrinsically, so no extra preprocessing
+  step is necessary. Make sure that your source files are preprocessed: either
+  give them the `.F90` (capital F) extension or pass the preprocessor flag of
+  your compiler. Projects using Fypp can use the corresponding `.fypp` include
+  files instead.
 
 * **Line length.** The expanded fpp macros may result in lines longer than 132
   characters. When enforcing a language standard (e.g. `-std=f2018`), gfortran
@@ -436,16 +531,25 @@ add_custom_command(
 
 The detailed description of the library can be found in the following documents:
 
-* [Serial exceptions](docs/serial.md): types, macros, analyzing exceptions,
-  propagation information, rules and limitations, mixing debug and production
-  code.
+* [FExcept at a glance](docs/cheatsheet.md): compact overview of all macros,
+  types and rules.
+
+* [Building and installing FExcept](docs/installing.md): build options,
+  variants, installation.
+
+* [Serial exceptions](docs/serial.md): types, macros, error types, analyzing
+  exceptions, propagation information, converting code using error arguments,
+  functions, pure and elemental procedures, OpenMP parallel regions, mixing
+  debug and production code.
 
 * [MPI exceptions](docs/mpi.md): MPI-parallel exception frames, crossing between
-  serial and MPI frames, rules and limitations.
+  serial and MPI frames.
+
+* [Optional MPI exceptions](docs/optmpi.md): exception frames for code compiled
+  both with and without MPI.
 
 * [Coarray exceptions](docs/coarray.md): coarray-parallel exception frames,
-  teams, crossing between serial and coarray frames, building coarray code,
-  rules and limitations.
+  teams, crossing between serial and coarray frames, building coarray code.
 
 
 ## License

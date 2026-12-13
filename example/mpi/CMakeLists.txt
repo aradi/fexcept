@@ -4,9 +4,6 @@
 # SPDX-License-Identifier: 0BSD
 
 # Example for a project using the MPI exceptions of FExcept
-#
-# Can be built standalone against an installed FExcept (pass its installation prefix via
-# CMAKE_PREFIX_PATH) or as part of the FExcept build.
 
 cmake_minimum_required(VERSION 3.25)
 
@@ -18,36 +15,27 @@ if (NOT TARGET FExcept::fexcept_mpi)
   find_package(FExcept REQUIRED COMPONENTS mpi)
 endif ()
 
-set(
-  examples
-  simple
-  groups
-)
-foreach (example IN LISTS examples)
-  add_executable(example_mpi_${example} ${example}.F90)
-  target_link_libraries(example_mpi_${example} PRIVATE FExcept::fexcept_mpi)
-  # Enable the FExcept debug checks in Debug builds (and disable them in every other build type)
-  target_compile_definitions(example_mpi_${example} PRIVATE FEXCEPT_DEBUG=$<CONFIG:Debug>)
-endforeach ()
+add_executable(example_mpi_simple app/simple.F90)
+target_link_libraries(example_mpi_simple PRIVATE FExcept::fexcept_mpi)
+# Enable the FExcept debug checks in Debug builds (and disable them in every other build type)
+target_compile_definitions(example_mpi_simple PRIVATE FEXCEPT_DEBUG=$<CONFIG:Debug>)
 
-# Examples using the Fypp macros (only built if Fypp is found)
+add_executable(example_mpi_groups app/groups.F90)
+target_link_libraries(example_mpi_groups PRIVATE FExcept::fexcept_mpi)
+target_compile_definitions(example_mpi_groups PRIVATE FEXCEPT_DEBUG=$<CONFIG:Debug>)
+
+# Example using the Fypp macros (only built if Fypp is found)
 find_program(FYPP_EXECUTABLE fypp)
 if (FYPP_EXECUTABLE)
-  set(
-    fypp_examples
-    simple_fypp
+  add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/simple_fypp.f90
+    COMMAND ${FYPP_EXECUTABLE} -I${FExcept_FYPP_INCLUDE_DIR} -DFEXCEPT_DEBUG=$<CONFIG:Debug>
+        ${CMAKE_CURRENT_SOURCE_DIR}/app/simple_fypp.fypp ${CMAKE_CURRENT_BINARY_DIR}/simple_fypp.f90
+    MAIN_DEPENDENCY ${CMAKE_CURRENT_SOURCE_DIR}/app/simple_fypp.fypp
+    VERBATIM
   )
-  foreach (example IN LISTS fypp_examples)
-    add_custom_command(
-      OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${example}.f90
-      COMMAND ${FYPP_EXECUTABLE} -I${FExcept_FYPP_INCLUDE_DIR} -DFEXCEPT_DEBUG=$<CONFIG:Debug>
-          ${CMAKE_CURRENT_SOURCE_DIR}/${example}.fypp ${CMAKE_CURRENT_BINARY_DIR}/${example}.f90
-      MAIN_DEPENDENCY ${CMAKE_CURRENT_SOURCE_DIR}/${example}.fypp
-      VERBATIM
-    )
-    add_executable(example_mpi_${example} ${CMAKE_CURRENT_BINARY_DIR}/${example}.f90)
-    target_link_libraries(example_mpi_${example} PRIVATE FExcept::fexcept_mpi)
-  endforeach ()
+  add_executable(example_mpi_simple_fypp ${CMAKE_CURRENT_BINARY_DIR}/simple_fypp.f90)
+  target_link_libraries(example_mpi_simple_fypp PRIVATE FExcept::fexcept_mpi)
 else ()
-  message(STATUS "Fypp not found, skipping the Fypp examples")
+  message(STATUS "Fypp not found, skipping the Fypp example")
 endif ()

@@ -30,12 +30,6 @@ frame is declared as `class(mpi_exception_frame_t), intent(inout)`. Debug and
 production code can be mixed as described for the [serial
 exceptions](serial.md#mixing-debug-and-production-code).
 
-The propagation information is recorded in the same way as for the serial
-exceptions. All MPI macros which pass an exception upwards record a
-propagation step, as does `FEXCEPT_MPI_SYNC_RAISE_EXC` for the rank-local
-exception. The recording of a placeholder exception starts at the
-synchronization point where it was created.
-
 
 ## Usage
 
@@ -199,8 +193,9 @@ contains
 end program main
 ```
 
-See [example/mpi/simple.F90](../example/mpi/simple.F90) for a complete, runnable
-example. The example [example/mpi/groups.F90](../example/mpi/groups.F90)
+See [example/mpi/app/simple.F90](../example/mpi/app/simple.F90) for a complete,
+runnable example. The example
+[example/mpi/app/groups.F90](../example/mpi/app/groups.F90)
 demonstrates the propagation of an exception from a sub-communicator (process
 group) to the parent communicator.
 

@@ -40,7 +40,7 @@ end block
 
 
 #! Initializes the upstream exception frame, which then needs handling by the caller. Must be the
-#! first statement of every routine receiving an exception frame as dummy argument. Stops the
+#! first statement of every routine receiving an exception frame as formal argument. Stops the
 #! program if a checked frame still needs handling (passed on without having been handled).
 #:def FEXCEPT_INIT_FRAME(EXCF)
 block

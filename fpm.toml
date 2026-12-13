@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: The FExcept authors
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 
-# Library-only build for fpm projects using FExcept as dependency (fpm >= 0.13 needed). Use CMake to
+# Library-only build for fpm projects using FExcept as dependency (fpm >= 0.14 needed). Use CMake to
 # develop FExcept itself, to build the tests and examples, and to install the library.
 
 name = "fexcept"

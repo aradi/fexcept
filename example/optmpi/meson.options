@@ -1,0 +1,6 @@
+# Licensed under the BSD Zero Clause License
+# May be freely copied, modified and used without attribution.
+# SPDX-FileCopyrightText: The FExcept authors
+# SPDX-License-Identifier: 0BSD
+
+option('mpi', type: 'boolean', value: false, description: 'Build with MPI support')
