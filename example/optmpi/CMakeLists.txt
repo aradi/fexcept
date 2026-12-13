@@ -45,9 +45,18 @@ foreach (example IN LISTS examples)
   endforeach ()
 endforeach ()
 
-# Examples using the Fypp macros (only built if Fypp is found)
+# Examples using the Fypp macros (only built if Fypp 3.3 or newer is found, as needed for writing
+# dependency files)
 find_program(FYPP_EXECUTABLE fypp)
 if (FYPP_EXECUTABLE)
+  execute_process(
+    COMMAND ${FYPP_EXECUTABLE} --version
+    OUTPUT_VARIABLE fypp_version
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+  )
+  string(REGEX REPLACE "^fypp " "" fypp_version "${fypp_version}")
+endif ()
+if (FYPP_EXECUTABLE AND fypp_version VERSION_GREATER_EQUAL 3.3)
   set(
     fypp_examples
     simple_fypp
@@ -63,8 +72,9 @@ if (FYPP_EXECUTABLE)
         OUTPUT ${output}
         COMMAND ${FYPP_EXECUTABLE} -I${FExcept_FYPP_INCLUDE_DIR}
             -DFEXCEPT_OPTMPI_WITH_MPI=${with_mpi} -DFEXCEPT_DEBUG=$<CONFIG:Debug>
-            ${CMAKE_CURRENT_SOURCE_DIR}/${example}.fypp ${output}
+            --depfile=${output}.d ${CMAKE_CURRENT_SOURCE_DIR}/${example}.fypp ${output}
         DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/${example}.fypp
+        DEPFILE ${output}.d
         VERBATIM
       )
       add_executable(${target} ${output})
@@ -72,5 +82,5 @@ if (FYPP_EXECUTABLE)
     endforeach ()
   endforeach ()
 else ()
-  message(STATUS "Fypp not found, skipping the Fypp examples")
+  message(STATUS "Fypp 3.3 or newer not found, skipping the Fypp examples")
 endif ()

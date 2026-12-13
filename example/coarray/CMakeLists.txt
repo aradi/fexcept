@@ -30,9 +30,18 @@ foreach (example IN LISTS examples)
   target_compile_definitions(example_coarray_${example} PRIVATE FEXCEPT_DEBUG=$<CONFIG:Debug>)
 endforeach ()
 
-# Examples using the Fypp macros (only built if Fypp is found)
+# Examples using the Fypp macros (only built if Fypp 3.3 or newer is found, as needed for writing
+# dependency files)
 find_program(FYPP_EXECUTABLE fypp)
 if (FYPP_EXECUTABLE)
+  execute_process(
+    COMMAND ${FYPP_EXECUTABLE} --version
+    OUTPUT_VARIABLE fypp_version
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+  )
+  string(REGEX REPLACE "^fypp " "" fypp_version "${fypp_version}")
+endif ()
+if (FYPP_EXECUTABLE AND fypp_version VERSION_GREATER_EQUAL 3.3)
   set(
     fypp_examples
     simple_fypp
@@ -41,13 +50,15 @@ if (FYPP_EXECUTABLE)
     add_custom_command(
       OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${example}.f90
       COMMAND ${FYPP_EXECUTABLE} -I${FExcept_FYPP_INCLUDE_DIR} -DFEXCEPT_DEBUG=$<CONFIG:Debug>
+          --depfile=${CMAKE_CURRENT_BINARY_DIR}/${example}.f90.d
           ${CMAKE_CURRENT_SOURCE_DIR}/${example}.fypp ${CMAKE_CURRENT_BINARY_DIR}/${example}.f90
       MAIN_DEPENDENCY ${CMAKE_CURRENT_SOURCE_DIR}/${example}.fypp
+      DEPFILE ${CMAKE_CURRENT_BINARY_DIR}/${example}.f90.d
       VERBATIM
     )
     add_executable(example_coarray_${example} ${CMAKE_CURRENT_BINARY_DIR}/${example}.f90)
     target_link_libraries(example_coarray_${example} PRIVATE FExcept::fexcept_coarray)
   endforeach ()
 else ()
-  message(STATUS "Fypp not found, skipping the Fypp examples")
+  message(STATUS "Fypp 3.3 or newer not found, skipping the Fypp examples")
 endif ()

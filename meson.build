@@ -30,6 +30,15 @@ includedir = meson.current_source_dir() / 'include'
 coarray_args = []
 lib_override_options = []
 with_coarray = get_option('coarray')
+with_mpi = get_option('mpi')
+
+# With coarray support, all programs using FExcept would become coarray programs, which may start
+# several images per MPI process (the sources reject this combination as well)
+if with_mpi and with_coarray
+  error('The options mpi and coarray can not be enabled at the same time. Use separate FExcept '
+        + 'builds for MPI and for coarray projects.')
+endif
+
 if with_coarray
   coarray_args = get_option('coarray_flags')
   lib_override_options = ['b_lundef=false']
@@ -54,8 +63,6 @@ fexcept_dep = declare_dependency(
   variables: {'includedir': includedir},
 )
 meson.override_dependency('fexcept', fexcept_dep)
-
-with_mpi = get_option('mpi')
 
 # Preprocessor macros signaling parallel extensions to build. They enable the
 # guarded parallel sources and are passed to all of them, so that the sources
