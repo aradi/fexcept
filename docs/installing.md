@@ -30,17 +30,22 @@ FExcept is built and installed with CMake. The relevant options are:
 | `FEXCEPT_TEST_COARRAY_NIMAGES` | `4`                     | Number of images for the coarray tests                      |
 | `FEXCEPT_TEST_COARRAY_LAUNCHER` | empty                  | Launcher for the coarray tests (e.g. `cafrun;-n;4` for OpenCoarrays) |
 
+The MPI tests are started via the launcher found by CMake's FindMPI module. It
+can be changed via its cache variables `MPIEXEC_EXECUTABLE`,
+`MPIEXEC_NUMPROC_FLAG`, `MPIEXEC_PREFLAGS` and `MPIEXEC_POSTFLAGS` (e.g.
+`-DMPIEXEC_PREFLAGS=--oversubscribe`).
+
 
 ## Variants
 
 FExcept can be built in three variants, which differ in the parallel exceptions
 they provide (the serial exceptions are always included):
 
-| Variant | Options | Libraries |
-|---------|---------|-----------|
-| Serial  | none    | `fexcept` |
-| MPI     | `-DFEXCEPT_WITH_MPI=ON` | `fexcept`, `fexcept_mpi` |
-| Coarray | `-DFEXCEPT_WITH_COARRAY=ON -DFEXCEPT_COARRAY_FLAGS=<flags>` | `fexcept`, `fexcept_coarray` |
+| Variant          | Options | Libraries |
+|------------------|---------|-----------|
+| Serial only      | none    | `fexcept` |
+| Serial + MPI     | `-DFEXCEPT_WITH_MPI=ON` | `fexcept`, `fexcept_mpi` |
+| Serial + coarray | `-DFEXCEPT_WITH_COARRAY=ON -DFEXCEPT_COARRAY_FLAGS=<flags>` | `fexcept`, `fexcept_coarray` |
 
 **MPI and coarray support can not be enabled in the same build.** With coarray
 support, all programs using FExcept become coarray programs, which may start
@@ -50,36 +55,62 @@ for coarray projects.
 
 ## Build commands
 
-In order to build and install the MPI variant, execute the following commands
-(adjust the installation prefix according to your needs):
+The following commands configure, build, test (optional) and install each of the
+variants. Replace `<prefix>` with the installation directory of your choice.
+Install each variant into a directory of its own: the CMake package files
+record which variant was installed, so installing a further variant into the
+same directory replaces the previous one. As the serial + MPI variant contains
+the serial exceptions as well, it can also be used by projects using only those.
+MPI is then only needed if the MPI exceptions are requested (e.g. via
+`find_package(FExcept REQUIRED COMPONENTS mpi)` in CMake).
+
+**Serial only variant:**
 
 ```sh
-cmake -B _build -DCMAKE_BUILD_TYPE=Release -DFEXCEPT_WITH_MPI=ON -DCMAKE_INSTALL_PREFIX=<prefix>
-cmake --build _build
-cmake --install _build
+cmake -B _build_serial -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=<prefix>
+cmake --build _build_serial
+ctest --test-dir _build_serial
+cmake --install _build_serial
 ```
 
-For the serial variant, omit `-DFEXCEPT_WITH_MPI=ON`. For the coarray variant,
-replace it by the coarray options, setting the coarray flags explicitly, unless
-your compiler needs none (no defaults are chosen, so that the coarray runtime is
-always selected deliberately), e.g.:
+**Serial + MPI variant:**
 
 ```sh
-cmake -B _build -DCMAKE_BUILD_TYPE=Release -DFEXCEPT_WITH_COARRAY=ON \
-    -DFEXCEPT_COARRAY_FLAGS=-fcoarray=shared -DCMAKE_INSTALL_PREFIX=<prefix>
+cmake -B _build_mpi -DCMAKE_BUILD_TYPE=Release -DFEXCEPT_WITH_MPI=ON -DCMAKE_INSTALL_PREFIX=<prefix>
+cmake --build _build_mpi
+ctest --test-dir _build_mpi
+cmake --install _build_mpi
 ```
 
-The configuration checks whether a program using coarray teams can be built with
-the coarray flags. As **all code using a coarray enabled FExcept must be
-compiled and linked with the same coarray flags** (see [Coarray
-exceptions](coarray.md#building-code-using-coarray-exceptions)), also use
-separate FExcept installations for coarray and non-coarray projects.
+The MPI installation is found via CMake's FindMPI module. Make sure that the
+Fortran compiler (e.g. set via `-DCMAKE_Fortran_COMPILER`) matches the one of
+the MPI installation.
+
+**Serial + coarray variant** (here with gfortran 16 or newer):
+
+```sh
+cmake -B _build_coarray -DCMAKE_BUILD_TYPE=Release -DCMAKE_Fortran_COMPILER=gfortran \
+    -DFEXCEPT_WITH_COARRAY=ON -DFEXCEPT_COARRAY_FLAGS=-fcoarray=shared \
+    -DCMAKE_INSTALL_PREFIX=<prefix>
+cmake --build _build_coarray
+ctest --test-dir _build_coarray
+cmake --install _build_coarray
+```
+
+The coarray flags must always be set explicitly, unless your compiler needs
+none: no defaults are chosen, so that the coarray runtime is always selected
+deliberately. Use e.g. `-coarray=shared` for the Intel compiler (ifx) and
+`-coarray` for NAG. The configuration checks whether a program using coarray
+teams can be built with the coarray flags. As **all code using a coarray enabled
+FExcept must be compiled and linked with the same coarray flags** (see [Coarray
+exceptions](coarray.md#building-code-using-coarray-exceptions)), use separate
+FExcept installations for coarray and non-coarray projects.
 
 
 ## Contents of the installation
 
 The installation contains the libraries of the variant, the module files (in
 `<libdir>/modules`, adjustable via `FEXCEPT_INSTALL_MODULEDIR`), the include
-files `fexcept.*`, `fexcept_mpi.*` and `fexcept_optmpi.*` (and `fexcept_coarray.*`
-in the coarray variant) in `<prefix>/include`, CMake package files and
-pkg-config files.
+files `fexcept.*`, `fexcept_mpi.*` and `fexcept_optmpi.*` (and
+`fexcept_coarray.*` in the serial + coarray variant) in `<prefix>/include`,
+CMake package files and pkg-config files.

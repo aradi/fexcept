@@ -219,14 +219,15 @@ FExcept can be obtained in the following ways:
   (via a wrap file) and fpm can fetch and build FExcept automatically as part
   of the build of your project (see [Using FExcept](#using-fexcept)).
 
-* **As a conda package:** the serial and the MPI variant will be available via
-  conda after the first public release.
+* **As a conda package:** the serial only and the serial + MPI variants will be
+  available via conda after the first public release.
 
 * **By building and installing it from source** with CMake (see [Building and
   installing FExcept](docs/installing.md)).
 
-FExcept exists in three variants: serial (library `fexcept`), MPI (additional
-library `fexcept_mpi`) and coarray (additional library `fexcept_coarray`).
+FExcept exists in three variants: serial only (library `fexcept`), serial + MPI
+(additional library `fexcept_mpi`) and serial + coarray (additional library
+`fexcept_coarray`).
 **MPI and coarray support can not be combined in one FExcept build.** Use
 separate FExcept builds for MPI and for coarray projects.
 

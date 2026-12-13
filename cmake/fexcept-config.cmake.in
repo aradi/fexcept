@@ -12,8 +12,10 @@ set(FExcept_WITH_MPI @FEXCEPT_WITH_MPI@)
 # as all code using FExcept must be compiled and linked with them.
 set(FExcept_WITH_COARRAY @FEXCEPT_WITH_COARRAY@)
 
+# MPI is only needed if the MPI exceptions are requested (component "mpi"). Clients using
+# FExcept::fexcept_mpi without requesting the component get an error about the missing MPI target.
 include(CMakeFindDependencyMacro)
-if (FExcept_WITH_MPI)
+if (FExcept_WITH_MPI AND "mpi" IN_LIST ${CMAKE_FIND_PACKAGE_NAME}_FIND_COMPONENTS)
   find_dependency(MPI COMPONENTS Fortran)
 endif ()
 

@@ -90,11 +90,14 @@ foreach (mode IN LISTS optmpi_modes)
   if (mode STREQUAL "mpi")
     set(with_mpi 1)
     set(lib fexcept_mpi)
-    set(launcher ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${FEXCEPT_TEST_MPI_NPROCS})
+    set(launcher ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${FEXCEPT_TEST_MPI_NPROCS}
+        ${MPIEXEC_PREFLAGS})
+    set(postflags ${MPIEXEC_POSTFLAGS})
   else ()
     set(with_mpi 0)
     set(lib fexcept)
     set(launcher)
+    set(postflags)
   endif ()
   fexcept_fypp_preprocess(
     fypp_optmpi.fypp fypp_optmpi_${mode}.f90 -DFEXCEPT_OPTMPI_WITH_MPI=${with_mpi}
@@ -106,7 +109,7 @@ foreach (mode IN LISTS optmpi_modes)
   target_link_libraries(test_fypp_optmpi_${mode} PRIVATE ${lib})
   add_test(
     NAME fypp_optmpi_${mode}_round_trip
-    COMMAND ${launcher} $<TARGET_FILE:test_fypp_optmpi_${mode}>
+    COMMAND ${launcher} $<TARGET_FILE:test_fypp_optmpi_${mode}> ${postflags}
   )
   set_tests_properties(fypp_optmpi_${mode}_round_trip PROPERTIES TIMEOUT 30)
   if (mode STREQUAL "nompi")
