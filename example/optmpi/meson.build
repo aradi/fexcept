@@ -30,7 +30,8 @@ else
   deps = [fexcept_dep]
 endif
 
-# Select the mode and enable the FExcept debug checks in debug builds (and disable them otherwise)
+# Select whether MPI is used and enable the FExcept debug checks in debug builds (and disable them
+# otherwise)
 with_mpi_flag = with_mpi ? 1 : 0
 debug = get_option('debug') ? 1 : 0
 

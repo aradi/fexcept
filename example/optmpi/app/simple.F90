@@ -34,7 +34,7 @@ program example_optmpi_simple
 #endif
   implicit none (type, external)
 
-  !> Communicator wrapper, existing in both modes
+  !> Communicator wrapper, existing with and without MPI
   type :: comm_t
 #if FEXCEPT_OPTMPI_WITH_MPI
     !> MPI communicator

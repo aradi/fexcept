@@ -65,12 +65,11 @@ setup_project() {
   # separate lines)
   python3 - "${rootdir}/example/${project}/fpm.toml" "${projectdir}/fpm.toml" "${dependency[@]}" \
       <<'PYTHON'
-import sys
+import re, sys
 source, target, keys = sys.argv[1], sys.argv[2], sys.argv[3:]
-original = ('git = "https://github.com/aradi/fexcept.git"', 'branch = "main"')
 text = open(source).read()
-for separator in (", ", "\n"):
-    text = text.replace(separator.join(original), separator.join(keys))
+text = re.sub(r'git = "https://github\.com/aradi/fexcept\.git"(, |\n)tag = "[^"]*"',
+              lambda match: match.group(1).join(keys), text)
 if "github.com/aradi/fexcept" in text:
     sys.exit(f"Unexpected FExcept dependency in {source}")
 open(target, "w").write(text)

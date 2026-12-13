@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+# This file is part of FExcept
+# SPDX-FileCopyrightText: The FExcept authors
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+
+"""Sets the version of FExcept in the VERSION file and in all files referring to it.
+
+The build systems read the version from VERSION. The examples and the README refer to the release
+by its git tag, which is the version number itself. All files are checked before any of them is
+changed: if an expected version reference is missing, nothing is changed.
+"""
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+VERSION_FILE = ROOT / "VERSION"
+
+VERSION_PATTERN = r"\d+\.\d+\.\d+"
+
+# Files referring to the version (glob patterns relative to ROOT) and the patterns of the
+# references. Each pattern must contain the version as group "version", and each file must contain
+# at least one reference to the current version.
+REFERENCES = [
+    ("README.md", [r'tag = "(?P<version>[^"]*)"', r"GIT_TAG (?P<version>\S+)"]),
+    ("example/*/fpm.toml", [r'tag = "(?P<version>[^"]*)"']),
+    ("example/*/subprojects/fexcept.wrap", [r"revision = (?P<version>\S+)"]),
+]
+
+
+def main():
+    args = parse_arguments()
+    new_version = args.new_version
+    old_version = VERSION_FILE.read_text().strip()
+    if not re.fullmatch(VERSION_PATTERN, old_version):
+        sys.exit(f"Invalid current version '{old_version}' in {VERSION_FILE}")
+
+    new_texts = {VERSION_FILE: new_version + "\n"}
+    for file_pattern, regexes in REFERENCES:
+        paths = sorted(ROOT.glob(file_pattern))
+        if not paths:
+            sys.exit(f"No files found matching '{file_pattern}'")
+        for path in paths:
+            new_texts[path] = replace_version(path, regexes, old_version, new_version)
+
+    for path, text in new_texts.items():
+        path.write_text(text)
+        print(f"Updated {path.relative_to(ROOT)}")
+    print(f"Version changed from {old_version} to {new_version}")
+
+
+def parse_arguments():
+    """Returns the parsed command line arguments."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "new_version",
+        type=version_number_arg,
+        help="new version number (MAJOR.MINOR.PATCH, e.g. 0.2.0)",
+    )
+    return parser.parse_args()
+
+
+def version_number_arg(arg):
+    """Checks whether a command line argument is a valid version number."""
+    if not re.fullmatch(VERSION_PATTERN, arg):
+        raise argparse.ArgumentTypeError(
+            f"invalid version number '{arg}' (expected MAJOR.MINOR.PATCH)"
+        )
+    return arg
+
+
+def replace_version(path, regexes, old_version, new_version):
+    """Returns the content of a file with the version references replaced by the new version."""
+    text = path.read_text()
+    nfound = 0
+    for regex in regexes:
+        for match in re.finditer(regex, text):
+            if match["version"] != old_version:
+                lineno = text.count("\n", 0, match.start()) + 1
+                line = text.splitlines()[lineno - 1]
+                sys.exit(
+                    f"{path.relative_to(ROOT)}:{lineno}: found version '{match['version']}' "
+                    f"instead of '{old_version}' in line\n  {line.strip()}"
+                )
+        text, nreplaced = re.subn(regex, lambda match: with_new_version(match, new_version), text)
+        nfound += nreplaced
+    if nfound == 0:
+        sys.exit(f"{path.relative_to(ROOT)}: no reference to the version found")
+    return text
+
+
+def with_new_version(match, new_version):
+    """Returns the matched text with the version group replaced by the new version."""
+    start = match.start("version") - match.start()
+    end = match.end("version") - match.start()
+    return match[0][:start] + new_version + match[0][end:]
+
+
+if __name__ == "__main__":
+    main()

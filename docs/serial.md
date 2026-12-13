@@ -15,7 +15,8 @@ FExcept uses the following types (provided by the module `fexcept`):
   needed to handle the error.
   FExcept itself provides three extensions of the abstract base type:
 
-  - `general_error_t`: generic error with a message and an error code.
+  - `general_error_t`: generic error with a message and an error code (see
+    [Error types](#error-types)).
 
   - `stop_request_t`: can be used to signal a normal termination.
 
@@ -170,8 +171,7 @@ end program main
 ```
 
 See [example/serial/app/simple.F90](../example/serial/app/simple.F90)
-for a complete, runnable example. Custom error types can be created by extending `error_t` and
-implementing the (pure) `as_string()` method.
+for a complete, runnable example.
 
 An already existing exception (`type(exception_t), allocatable`) can be raised
 with `FEXCEPT_RAISE_EXC`. It keeps its own location, and the routine only
@@ -198,6 +198,68 @@ re-raising an exception of a called routine:
 
   end subroutine rethrow
 ```
+
+
+## Error types
+
+The errors provided by FExcept are created with their structure constructors:
+
+* `general_error_t(message=..., code=...)`: generic error. The integer `code`
+  is optional (default: 0) and is meant for wrapping status values in simple
+  cases.
+
+* `stop_request_t(message=...)`: request to stop the program normally. The
+  `message` is optional.
+
+Errors which callers are expected to distinguish and handle should be
+represented by dedicated types instead. Extend `error_t`, add the components
+carrying the details and implement the deferred `as_string()` method, which
+must be a `pure` function returning a `character(:), allocatable` string:
+
+```fortran
+module my_errors
+  use fexcept, only : error_t
+  implicit none (type, external)
+
+  private
+  public :: file_error_t
+
+  !> Error signaling that a file could not be opened
+  type, extends(error_t) :: file_error_t
+    character(:), allocatable :: file_name
+    integer :: iostat = 0
+  contains
+    procedure :: as_string => file_error_as_string
+  end type file_error_t
+
+contains
+
+  pure function file_error_as_string(this) result(str)
+    class(file_error_t), intent(in) :: this
+    character(:), allocatable :: str
+
+    ! Large enough for all digits and the sign of a default integer
+    character(range(1) + 2) :: buffer
+
+    write(buffer, "(i0)") this%iostat
+    str = "Could not open file '" // this%file_name // "' (iostat = " // trim(buffer) // ")"
+
+  end function file_error_as_string
+
+end module my_errors
+```
+
+The custom error is raised like any other error, e.g.
+
+```fortran
+    open(newunit=unit, file=file_name, action="read", iostat=iostat)
+    if (iostat /= 0) then
+      FEXCEPT_RAISE_ERROR(excf, file_error_t(file_name=file_name, iostat=iostat))
+    end if
+```
+
+and can be identified by the code handling the exception via `select type` (see
+[below](#analyzing-exception-types)).
 
 
 ## Analyzing exception types
@@ -276,6 +338,267 @@ contained exception: Raised error
 ```
 
 
+## Converting code using error arguments
+
+Code signaling errors via status arguments (e.g. `integer, intent(out) ::
+ierr`) can be converted routine by routine:
+
+```fortran
+  ! Before: error status returned via ierr
+  subroutine read_config(file_name, config, ierr)
+    character(*), intent(in) :: file_name
+    type(config_t), intent(out) :: config
+    integer, intent(out) :: ierr
+
+    integer :: unit
+
+    call open_file(file_name, unit, ierr)
+    if (ierr /= 0) return
+    call parse_config(unit, config, ierr)
+    if (ierr /= 0) return
+    if (config%nsteps < 1) then
+      ierr = 3
+      return
+    end if
+
+  end subroutine read_config
+```
+
+```fortran
+  ! After: errors raised as exceptions
+  subroutine read_config(excf, file_name, config)
+    class(exception_frame_t), intent(inout) :: excf
+    character(*), intent(in) :: file_name
+    type(config_t), intent(out) :: config
+
+    type(down_frame_t) :: excf_down
+    integer :: unit
+
+    FEXCEPT_INIT_FRAME(excf)
+
+    call open_file(excf_down, file_name, unit)
+    FEXCEPT_PROPAGATE(excf_down, excf)
+    call parse_config(excf_down, unit, config)
+    FEXCEPT_PROPAGATE(excf_down, excf)
+    if (config%nsteps < 1) then
+      FEXCEPT_RAISE_ERROR(excf, general_error_t(message="Number of steps must be positive", code=3))
+    end if
+
+  end subroutine read_config
+```
+
+The conversion steps are:
+
+1. Replace the status argument by the upstream frame `class(exception_frame_t),
+   intent(inout) :: excf` (by convention the first argument) and add
+   `FEXCEPT_INIT_FRAME(excf)` as the first executable statement.
+
+2. Replace setting the status and returning by `FEXCEPT_RAISE_ERROR`. Use
+   `general_error_t` (keeping the old status value as `code`, if needed) or a
+   dedicated error type (see [Error types](#error-types)).
+
+3. Declare one local downstream frame `type(down_frame_t) :: excf_down` and
+   pass it to every converted routine called. It can be reused for consecutive
+   calls. Replace the status checks after the calls (`if (ierr /= 0) return`)
+   by `FEXCEPT_PROPAGATE`.
+
+4. Where the caller handled the status (e.g. by checking for a specific value),
+   use `FEXCEPT_CATCH` and analyze the caught exception instead (see [Analyzing
+   exception types](#analyzing-exception-types)).
+
+5. Calls of external routines returning a status (e.g. `iostat=` or the status
+   arguments of libraries) remain unchanged. Convert the status into an
+   exception right after the call.
+
+6. Compile in debug mode (`FEXCEPT_DEBUG=1`) and run the tests: missing
+   initializations and unhandled frames stop the program and report their
+   location, even if no exception is raised.
+
+Routines which have not been converted yet can call converted ones by catching
+the exception and turning it back into a status value:
+
+```fortran
+    type(down_frame_t) :: excf_down
+    type(exception_t), allocatable :: exc
+    ...
+    call read_config(excf_down, file_name, config)
+    FEXCEPT_CATCH(excf_down, exc)
+    ierr = 0
+    if (allocated(exc)) then
+      select type (error => exc%error)
+      type is (general_error_t)
+        ierr = error%code
+      class default
+        ierr = -1
+      end select
+    end if
+```
+
+For MPI or coarray code, the same steps apply with the corresponding frames
+and macros. Rank- or image-local errors are then collected via
+`FEXCEPT_CREATE_EXC` and synchronized via the `SYNC_RAISE_EXC` macros (see
+[MPI exceptions](mpi.md#usage) and [Coarray exceptions](coarray.md#usage)).
+
+
+## Functions, pure and elemental procedures
+
+Exception frames can only be passed to subroutines which are neither `pure` nor
+`elemental` (see [Rules and limitations](#rules-and-limitations)). Routines
+which must be functions or pure or elemental procedures return their errors in
+other ways. The calling routine, which receives an exception frame, then raises
+them as exceptions.
+
+**Pure subroutines** receive an exception variable (`type(exception_t),
+allocatable, intent(inout)`), create the exception in it via
+`FEXCEPT_CREATE_EXC` and return:
+
+```fortran
+  pure subroutine sqrt_checked(x, y, exc)
+    real, intent(in) :: x
+    real, intent(out) :: y
+    type(exception_t), allocatable, intent(inout) :: exc
+
+    if (x < 0.0) then
+      FEXCEPT_CREATE_EXC(exc, general_error_t(message="Negative argument"))
+      return
+    end if
+    y = sqrt(x)
+
+  end subroutine sqrt_checked
+```
+
+The calling routine passes an unallocated exception variable and raises it via
+`FEXCEPT_RAISE_EXC` right after the call (which does nothing if no exception
+was created):
+
+```fortran
+    type(exception_t), allocatable :: exc
+    ...
+    call sqrt_checked(x, y, exc)
+    FEXCEPT_RAISE_EXC(excf, exc)
+```
+
+The exception keeps the location where it was created in the pure routine, and
+it can contain any error type. This is the same mechanism as for the rank-local
+exceptions of the [MPI exceptions](mpi.md#usage). Pure routines calling other
+pure routines pass the exception variable on and return if it was allocated
+(`if (allocated(exc)) return`). The exception variable is declared as
+`intent(inout)`, as polymorphic data (the error in the exception) can not be
+passed as `intent(out)` in pure procedures. If it is allocated already on entry,
+`FEXCEPT_CREATE_EXC` keeps the existing exception.
+
+Pure routines may only create the exception (`FEXCEPT_CREATE_EXC`), test it
+(`allocated(exc)`) and pass it on. They must never deallocate or assign to it:
+statements which might deallocate polymorphic data (the error in the exception)
+are not allowed in pure procedures, but not all compilers detect them.
+
+The debug checks of FExcept do not cover the exception variables: an exception
+which is not raised by the caller is lost silently. Therefore, keep the layer of
+pure routines thin and raise the exception right after calling it from code
+using exception frames.
+
+**Elemental procedures** can not have allocatable arguments. Return an integer
+status for each element instead and let the calling routine create an
+exception if any of them signals an error:
+
+```fortran
+    integer :: stats(size(xx))
+    ! Large enough for all digits and the sign of a default integer
+    character(range(1) + 2) :: buffer
+    ...
+    call sqrt_elemental(xx, yy, stats)
+    if (any(stats /= 0)) then
+      write(buffer, "(i0)") findloc(stats /= 0, .true., dim=1)
+      FEXCEPT_RAISE_ERROR(excf, general_error_t(message="Negative argument at index " // trim(buffer)))
+    end if
+```
+
+**Functions** can not return errors via arguments if they are pure (all their
+arguments are `intent(in)`), and should not receive exception frames otherwise
+(see [Rules and limitations](#rules-and-limitations)). The options are:
+
+* Turn a function which may fail into a pure subroutine, as shown above.
+
+* Return a derived type containing the value and an error component of a
+  concrete type (e.g. `type(general_error_t), allocatable :: error`). The
+  calling routine raises the error via `FEXCEPT_RAISE_ERROR` if it is allocated.
+  (An `exception_t` component created via `FEXCEPT_CREATE_EXC` is not portable,
+  as some compilers reject its allocation in the result of a pure function.)
+
+* Check the conditions for a successful evaluation before calling the function,
+  so that the function itself can not fail.
+
+**Unrecoverable errors**, like programming errors or violated preconditions,
+which no caller is expected to handle, can be signaled via `error stop`, which
+is allowed in pure procedures as well.
+
+
+## OpenMP parallel regions
+
+FExcept does not synchronize the exception frames of different threads. Within
+an OpenMP parallel region, each thread must use its own downstream frames and
+exception variables, and the exceptions must be collected explicitly. The
+macros which may return (all macros except `FEXCEPT_INIT_FRAME`,
+`FEXCEPT_CATCH` and `FEXCEPT_CREATE_EXC`) must not be used directly within the
+region, as leaving it via `return` is not allowed. Instead, catch the
+exceptions within the region and raise them after it:
+
+```fortran
+  subroutine process_all(excf, nitems)
+    class(exception_frame_t), intent(inout) :: excf
+    integer, intent(in) :: nitems
+
+    type(exception_t), allocatable :: exc_shared
+    integer :: item
+
+    FEXCEPT_INIT_FRAME(excf)
+
+    !$omp parallel do default(none) shared(exc_shared, nitems)
+    do item = 1, nitems
+      call process_and_collect(item, exc_shared)
+    end do
+    !$omp end parallel do
+
+    ! Raise the collected exception (if any) after the region
+    FEXCEPT_RAISE_EXC(excf, exc_shared)
+
+  end subroutine process_all
+
+
+  !> Processes an item and stores its exception in exc_shared, unless it contains one already
+  subroutine process_and_collect(item, exc_shared)
+    integer, intent(in) :: item
+    type(exception_t), allocatable, intent(inout) :: exc_shared
+
+    type(down_frame_t) :: excf_down
+    type(exception_t), allocatable :: exc
+
+    call process_item(excf_down, item)
+    FEXCEPT_CATCH(excf_down, exc)
+    if (allocated(exc)) then
+      !$omp critical (process_all_exc)
+      if (.not. allocated(exc_shared)) call move_alloc(exc, exc_shared)
+      !$omp end critical (process_all_exc)
+    end if
+
+  end subroutine process_and_collect
+```
+
+* **The frames are local to the threads,** as they are local variables of the
+  routine called within the parallel region. The debug checks work for them as
+  usual. Declaring them within a `block` in the region instead is also
+  possible, but some compilers (e.g. ifx 2026) fail to compile it.
+
+* **The first exception is kept.** The `critical` construct moves the first
+  exception into the shared variable and discards the later ones, as
+  `FEXCEPT_CREATE_EXC` does. Which exception comes first depends on the timing
+  of the threads.
+
+* **The other threads continue their work** after an exception, as there is no
+  cancellation. If that matters, let them check a shared flag and skip their
+  remaining work.
+
+
 ## Rules and limitations
 
 The debug checks rely on the initialization of the frames and on Fortran
@@ -293,10 +616,14 @@ finalization, which leads to the following rules:
   carried out by the frames themselves, so a frame declared as
   `type(exception_frame_t)` is never checked.
 
-* **Do not re-export `down_frame_t`.** Its meaning depends on the
-  mode of the source file importing it. Keep it private in modules (e.g. by
-  declaring the module `private` by default), otherwise code compiled in a
-  different mode might pick up the wrong frame type via that module.
+* **Expose `down_frame_t` only within the project.** Its meaning depends on
+  the mode of the source file importing it. A central module may re-export it
+  to the other modules of the same project, as they are all built together in
+  the same mode. These modules must keep it private (e.g. by declaring the
+  module `private` by default), and the central module must not be part of the
+  public interface of the project. Otherwise code compiled separately (e.g. a
+  project using the library, possibly in a different mode) might pick up the
+  wrong frame type.
 
 * **Declare the upstream exception frame as `class(exception_frame_t),
   intent(inout)`.** The declaration is the same in debug and production
@@ -318,6 +645,28 @@ finalization, which leads to the following rules:
   ignored exception on such a path is lost when the frame goes out of scope,
   or it surfaces as a (stale) exception at the next propagation if the frame
   is reused.
+
+* **Pass exception frames to subroutines, not to functions.** A function
+  reference might not be evaluated at all if its value is not needed to
+  determine the value of an expression (e.g. in `x > 0 .and. f(excf)`), and the
+  macros may return before the function result has been defined (see
+  [Functions, pure and elemental
+  procedures](#functions-pure-and-elemental-procedures) for alternatives).
+
+* **Routines operating on exception frames can not be `pure` or `elemental`.**
+  The operations on the frames are impure (debug checks, finalization). See
+  [Functions, pure and elemental
+  procedures](#functions-pure-and-elemental-procedures) for passing errors out
+  of such routines.
+
+* **Exception frame arguments can not be optional.** The macros access the
+  frames unconditionally. Callers not interested in the exceptions must still
+  pass a frame and catch it.
+
+* **Use separate frames for the threads of OpenMP parallel regions and raise
+  their exceptions after the region.** FExcept does not synchronize between
+  threads, and the macros which may return must not be used directly within a
+  parallel region (see [OpenMP parallel regions](#openmp-parallel-regions)).
 
 
 ## Mixing debug and production code

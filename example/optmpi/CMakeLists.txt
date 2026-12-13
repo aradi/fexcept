@@ -25,7 +25,7 @@ if (NOT TARGET FExcept::fexcept)
   endif ()
 endif ()
 
-# Value of FEXCEPT_OPTMPI_WITH_MPI and FExcept library selecting the mode
+# Value of FEXCEPT_OPTMPI_WITH_MPI and FExcept library selecting whether MPI is used
 if (FEXCEPT_EXAMPLE_WITH_MPI)
   set(with_mpi 1)
   set(fexcept_library FExcept::fexcept_mpi)
@@ -36,8 +36,8 @@ endif ()
 
 add_executable(example_optmpi_simple app/simple.F90)
 target_link_libraries(example_optmpi_simple PRIVATE ${fexcept_library})
-# Select the mode and enable the FExcept debug checks in Debug builds (and disable them in every
-# other build type)
+# Select whether MPI is used and enable the FExcept debug checks in Debug builds (and disable them
+# in every other build type)
 target_compile_definitions(
   example_optmpi_simple PRIVATE FEXCEPT_OPTMPI_WITH_MPI=${with_mpi} FEXCEPT_DEBUG=$<CONFIG:Debug>
 )

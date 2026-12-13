@@ -12,7 +12,7 @@
 name = "fexcept_example_coarray"
 
 [dependencies]
-fexcept = { git = "https://github.com/aradi/fexcept.git", branch = "main", features = ["coarray"] }
+fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "0.1.0", features = ["coarray"] }
 
 # The executables are listed explicitly, as fpm discovers the programs in app/ automatically only if
 # app/main.f90 exists

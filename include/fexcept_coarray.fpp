@@ -24,7 +24,7 @@
 #endif
 
 ! Initializes the upstream coarray exception frame. Must be the first statement of every routine
-! receiving a coarray exception frame as a dummy argument. The frame is associated with the current
+! receiving a coarray exception frame as a formal argument. The frame is associated with the current
 ! team, over which the error status will be consistent (same on all images of the team).
 #define FEXCEPT_CAF_INIT_FRAME(EXCF) \
 block;\

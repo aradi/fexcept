@@ -5,10 +5,10 @@
 
 # Example for an fpm project with optional MPI support using the optional MPI exceptions of FExcept
 #
-# The mode is selected via a profile, combining the build profile and the mode: build and run it
-# without MPI via "fpm run --profile debug-nompi" (or release-nompi) or with MPI via 'fpm run
-# --profile debug-mpi --runner "mpiexec -n 4"' (or release-mpi). Add --flag "-DFEXCEPT_DEBUG=1" to
-# enable the FExcept debug checks.
+# Whether MPI is used is selected via a profile, combining the build profile with the MPI setting:
+# build and run it without MPI via "fpm run --profile debug-nompi" (or release-nompi) or with MPI
+# via 'fpm run --profile debug-mpi --runner "mpiexec -n 4"' (or release-mpi). Add --flag
+# "-DFEXCEPT_DEBUG=1" to enable the FExcept debug checks.
 
 name = "fexcept_example_optmpi"
 
@@ -19,12 +19,12 @@ name = "simple"
 source-dir = "app"
 main = "simple.F90"
 
-# FExcept is declared within the features of the modes only (once without and once with its mpi
+# FExcept is declared within the features nompi and mpi only (once without and once with its mpi
 # feature), as fpm does not allow declaring a dependency both in [dependencies] and within a
 # feature. (A feature of the project can therefore not enable the mpi feature of a general FExcept
 # dependency.)
 [features.nompi]
-dependencies.fexcept = { git = "https://github.com/aradi/fexcept.git", branch = "main" }
+dependencies.fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "0.1.0" }
 preprocess.cpp.macros = ["FEXCEPT_OPTMPI_WITH_MPI=0"]
 
 [features.mpi]
@@ -36,10 +36,11 @@ fortran.implicit-external = true
 
 [features.mpi.dependencies.fexcept]
 git = "https://github.com/aradi/fexcept.git"
-branch = "main"
+tag = "0.1.0"
 features = ["mpi"]
 
-# Profiles selecting the mode (--profile and --features can not be combined)
+# Profiles combining the build profile with the MPI setting (--profile and --features can not be
+# combined)
 [profiles]
 debug-nompi = ["debug", "nompi"]
 release-nompi = ["release", "nompi"]

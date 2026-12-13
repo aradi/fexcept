@@ -18,7 +18,7 @@
 #endif
 
 ! Initializes the upstream MPI exception frame. Must be the first statement of every routine
-! receiving an MPI exception frame as a dummy argument. The communicator must be the one over which
+! receiving an MPI exception frame as a formal argument. The communicator must be the one over which
 ! the error status should be consistent (same on all ranks of the communicator).
 #define FEXCEPT_MPI_INIT_FRAME(EXCF, COMM) \
 block;\

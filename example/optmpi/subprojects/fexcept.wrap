@@ -6,5 +6,5 @@
 # Obtains FExcept as subproject (if no installed FExcept is found)
 [wrap-git]
 url = https://github.com/aradi/fexcept.git
-revision = main
+revision = 0.1.0
 depth = 1
