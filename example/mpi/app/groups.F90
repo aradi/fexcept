@@ -19,7 +19,7 @@
 program example_mpi_groups
   use mpi_f08
   use fexcept_mpi, only : error_t, exception_t, general_error_t,&
-      & mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE, mpi_exception_frame_t
+      & mpi_down_frame_t => FEXCEPT_MPI_DOWN_FRAME_TYPE, mpi_exception_frame_t
   implicit none (type, external)
 
   !> Number of groups to create
@@ -35,11 +35,11 @@ program example_mpi_groups
   ! finishes. This makes sure that you get an error (in DEBUG mode) if the frame was not checked for
   ! an exception. The error occurs independently of whether the frame actually contained
   ! an exception or not.
-  excf_guard: block
-    type(mpi_down_frame_t) :: excf_down
-    call main(excf_down, comm)
-    FEXCEPT_MPI_CATCH(excf_down, exc)
-  end block excf_guard
+  frame_guard: block
+    type(mpi_down_frame_t) :: down_frame
+    call main(down_frame, comm)
+    FEXCEPT_MPI_CATCH(down_frame, exc)
+  end block frame_guard
 
   if (allocated(exc)) then
     call write_rank_message("Exception occurred: ")
@@ -54,36 +54,36 @@ contains
 
 
   !> The main routine, working on the global communicator
-  subroutine main(excf, globalcomm)
+  subroutine main(up_frame, globalcomm)
 
     !> Exception frame carrying the exception upstream (must be initialized here)
-    class(mpi_exception_frame_t), intent(inout) :: excf
+    class(mpi_exception_frame_t), intent(inout) :: up_frame
 
     !> Global MPI communicator
     type(MPI_Comm), intent(in) :: globalcomm
 
     ! Exception frame to be passed downstream (to the routines called from here)
-    type(mpi_down_frame_t) :: excf_down
+    type(mpi_down_frame_t) :: down_frame
 
     type(MPI_Comm) :: groupcomm
     integer :: igroup
 
-    FEXCEPT_MPI_INIT_FRAME(excf, globalcomm)
+    FEXCEPT_MPI_INIT_UP_FRAME(up_frame, globalcomm)
 
     ! Create subgroups of ranks
     call split_into_groups(globalcomm, ngroups, groupcomm, igroup)
     call write_rank_message("Working in group " // str(igroup))
 
     ! Only group 0 raises an error, group 1 finishes its work without any error
-    call group_main(excf_down, groupcomm, igroup, raise=(igroup == 0))
+    call group_main(down_frame, groupcomm, igroup, raise=(igroup == 0))
 
     ! The sub-communicator can be freed before propagating the exception
     call MPI_Comm_free(groupcomm)
 
-    ! Downstream (excf_down) and upstream (excf) exception frames have different communicators:
-    ! the error status is synchronized over the global communicator (stored in excf) here.
+    ! Downstream (down_frame) and upstream (up_frame) exception frames have different communicators:
+    ! the error status is synchronized over the global communicator (stored in up_frame) here.
     ! Ranks of group 1, which have had no exception so far, obtain a placeholder exception.
-    FEXCEPT_MPI_SYNC_PROPAGATE(excf_down, excf)
+    FEXCEPT_MPI_SYNC_PROPAGATE(down_frame, up_frame)
 
     call write_rank_message("You should not see this, as group 0 raised an error")
 
@@ -91,10 +91,10 @@ contains
 
 
   !> Group-level routine, working on the communicator of the group
-  subroutine group_main(excf, groupcomm, igroup, raise)
+  subroutine group_main(up_frame, groupcomm, igroup, raise)
 
     !> Exception frame carrying the exception upstream (must be initialized here)
-    class(mpi_exception_frame_t), intent(inout) :: excf
+    class(mpi_exception_frame_t), intent(inout) :: up_frame
 
     !> Communicator of the group
     type(MPI_Comm), intent(in) :: groupcomm
@@ -106,16 +106,16 @@ contains
     logical, intent(in) :: raise
 
     ! Exception frame to be passed downstream (to the routines called from here)
-    type(mpi_down_frame_t) :: excf_down
+    type(mpi_down_frame_t) :: down_frame
 
-    FEXCEPT_MPI_INIT_FRAME(excf, groupcomm)
+    FEXCEPT_MPI_INIT_UP_FRAME(up_frame, groupcomm)
 
-    call routine_with_exception(excf_down, groupcomm, igroup, raise=.false.)
-    ! Same communicator in excf and excf_down: no communication will actually happen
-    FEXCEPT_MPI_SYNC_PROPAGATE(excf_down, excf)
+    call routine_with_exception(down_frame, groupcomm, igroup, raise=.false.)
+    ! Same communicator in up_frame and down_frame: no communication will actually happen
+    FEXCEPT_MPI_SYNC_PROPAGATE(down_frame, up_frame)
 
-    call routine_with_exception(excf_down, groupcomm, igroup, raise=raise)
-    FEXCEPT_MPI_SYNC_PROPAGATE(excf_down, excf)
+    call routine_with_exception(down_frame, groupcomm, igroup, raise=raise)
+    FEXCEPT_MPI_SYNC_PROPAGATE(down_frame, up_frame)
 
     call write_rank_message("Group " // str(igroup) // " finished without error")
 
@@ -123,10 +123,10 @@ contains
 
 
   !> A routine that raises an error on the even ranks of the group on request
-  subroutine routine_with_exception(excf, groupcomm, igroup, raise)
+  subroutine routine_with_exception(up_frame, groupcomm, igroup, raise)
 
     !> Exception frame carrying the exception upstream (must be initialized here)
-    class(mpi_exception_frame_t), intent(inout) :: excf
+    class(mpi_exception_frame_t), intent(inout) :: up_frame
 
     !> Communicator of the group
     type(MPI_Comm), intent(in) :: groupcomm
@@ -143,18 +143,18 @@ contains
     integer :: grouprank
     character(:), allocatable :: message
 
-    FEXCEPT_MPI_INIT_FRAME(excf, groupcomm)
+    FEXCEPT_MPI_INIT_UP_FRAME(up_frame, groupcomm)
 
     call MPI_Comm_rank(groupcomm, grouprank)
     if (raise .and. modulo(grouprank, 2) == 0) then
       ! Executed on some ranks of the group only: keep the error, do not return here
       message = "Error on rank " // str(grouprank) // " of group " // str(igroup)
       call write_rank_message("Creating error")
-      FEXCEPT_CREATE_EXC(exc, general_error_t(message=message))
+      FEXCEPT_CREATE_EXCEPTION(exc, general_error_t(message=message))
     end if
 
     ! Executed on all ranks of the group: synchronize within the group and return if necessary
-    FEXCEPT_MPI_SYNC_RAISE_EXC(excf, exc)
+    FEXCEPT_MPI_SYNC_RAISE_EXCEPTION(up_frame, exc)
 
   end subroutine routine_with_exception
 

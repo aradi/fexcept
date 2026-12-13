@@ -13,8 +13,9 @@
 !!
 module fypp_mpi_cases
   use mpi_f08, only : MPI_Comm, MPI_Comm_rank
-  use fexcept_mpi, only : down_frame_t => ${FEXCEPT_FRAME_TYPE}$, exception_frame_t, exception_t,&
-      & general_error_t, mpi_down_frame_t => ${FEXCEPT_MPI_FRAME_TYPE}$, mpi_exception_frame_t
+  use fexcept_mpi, only : down_frame_t => ${FEXCEPT_DOWN_FRAME_TYPE}$, exception_frame_t,&
+      & exception_t, general_error_t, mpi_down_frame_t => ${FEXCEPT_MPI_DOWN_FRAME_TYPE}$,&
+      & mpi_exception_frame_t
   implicit none (type, external)
 
   private
@@ -27,10 +28,10 @@ contains
 
 
   !> Runs a given test case
-  subroutine run_case(excf, comm, case)
+  subroutine run_case(up_frame, comm, case)
 
     !> Upstream exception frame
-    class(mpi_exception_frame_t), intent(inout) :: excf
+    class(mpi_exception_frame_t), intent(inout) :: up_frame
 
     !> Communicator
     type(MPI_Comm), intent(in) :: comm
@@ -38,84 +39,84 @@ contains
     !> Name of the test case to run
     character(*), intent(in) :: case
 
-    type(mpi_down_frame_t) :: excf_down
+    type(mpi_down_frame_t) :: down_frame
 
-    @:FEXCEPT_MPI_INIT_FRAME(excf, comm)
+    @:FEXCEPT_MPI_INIT_UP_FRAME(up_frame, comm)
 
     select case (case)
     case ("round_trip")
       ! Error propagated through MPI and serial frames (crossing in both directions)
-      call round_trip(excf_down, comm)
+      call round_trip(down_frame, comm)
     case default
       error stop "Unknown test case"
     end select
-    @:FEXCEPT_MPI_SYNC_PROPAGATE(excf_down, excf)
+    @:FEXCEPT_MPI_SYNC_PROPAGATE(down_frame, up_frame)
 
   end subroutine run_case
 
 
   !> Calls a serial routine, which calls an MPI routine raising an error on rank 0
-  subroutine round_trip(excf, comm)
+  subroutine round_trip(up_frame, comm)
 
     !> Upstream exception frame
-    class(mpi_exception_frame_t), intent(inout) :: excf
+    class(mpi_exception_frame_t), intent(inout) :: up_frame
 
     !> Communicator
     type(MPI_Comm), intent(in) :: comm
 
-    type(down_frame_t) :: excf_down
+    type(down_frame_t) :: down_frame
 
-    @:FEXCEPT_MPI_INIT_FRAME(excf, comm)
-    call serial_calling_mpi(excf_down, comm)
-    @:FEXCEPT_MPI_SYNC_PROPAGATE_FROM_SERIAL(excf_down, excf)
+    @:FEXCEPT_MPI_INIT_UP_FRAME(up_frame, comm)
+    call serial_calling_mpi(down_frame, comm)
+    @:FEXCEPT_MPI_SYNC_PROPAGATE_FROM_SERIAL(down_frame, up_frame)
     error stop "round_trip: Passed FEXCEPT_MPI_SYNC_PROPAGATE_FROM_SERIAL"
 
   end subroutine round_trip
 
 
   !> Serial routine calling an MPI routine
-  subroutine serial_calling_mpi(excf, comm)
+  subroutine serial_calling_mpi(up_frame, comm)
 
     !> Upstream exception frame
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
     !> Communicator
     type(MPI_Comm), intent(in) :: comm
 
-    type(mpi_down_frame_t) :: excf_down
+    type(mpi_down_frame_t) :: down_frame
 
-    @:FEXCEPT_INIT_FRAME(excf)
-    call pass_through(excf_down, comm)
-    @:FEXCEPT_MPI_PROPAGATE_TO_SERIAL(excf_down, excf)
+    @:FEXCEPT_INIT_UP_FRAME(up_frame)
+    call pass_through(down_frame, comm)
+    @:FEXCEPT_MPI_PROPAGATE_TO_SERIAL(down_frame, up_frame)
     error stop "serial_calling_mpi: Passed FEXCEPT_MPI_PROPAGATE_TO_SERIAL"
 
   end subroutine serial_calling_mpi
 
 
   !> Passes the exception of the raising routine upwards
-  subroutine pass_through(excf, comm)
+  subroutine pass_through(up_frame, comm)
 
     !> Upstream exception frame
-    class(mpi_exception_frame_t), intent(inout) :: excf
+    class(mpi_exception_frame_t), intent(inout) :: up_frame
 
     !> Communicator
     type(MPI_Comm), intent(in) :: comm
 
-    type(mpi_down_frame_t) :: excf_down
+    type(mpi_down_frame_t) :: down_frame
 
-    @:FEXCEPT_MPI_INIT_FRAME(excf, comm)
-    call raise_on_rank_zero(excf_down, comm)
-    @:FEXCEPT_MPI_SYNC_PROPAGATE(excf_down, excf)
+    @:FEXCEPT_MPI_INIT_UP_FRAME(up_frame, comm)
+    call raise_on_rank_zero(down_frame, comm)
+    @:FEXCEPT_MPI_SYNC_PROPAGATE(down_frame, up_frame)
     error stop "pass_through: Passed FEXCEPT_MPI_SYNC_PROPAGATE"
 
   end subroutine pass_through
 
 
   !> Raises an error on rank 0
-  subroutine raise_on_rank_zero(excf, comm)
+  subroutine raise_on_rank_zero(up_frame, comm)
 
     !> Upstream exception frame
-    class(mpi_exception_frame_t), intent(inout) :: excf
+    class(mpi_exception_frame_t), intent(inout) :: up_frame
 
     !> Communicator
     type(MPI_Comm), intent(in) :: comm
@@ -123,14 +124,14 @@ contains
     type(exception_t), allocatable :: exc
     integer :: rank
 
-    @:FEXCEPT_MPI_INIT_FRAME(excf, comm)
+    @:FEXCEPT_MPI_INIT_UP_FRAME(up_frame, comm)
     call MPI_Comm_rank(comm, rank)
     if (rank == 0) then
       expected_line = ${_LINE_ + 1}$
-      @:FEXCEPT_CREATE_EXC(exc, general_error_t(message="Error on rank 0"))
+      @:FEXCEPT_CREATE_EXCEPTION(exc, general_error_t(message="Error on rank 0"))
     end if
-    @:FEXCEPT_MPI_SYNC_RAISE_EXC(excf, exc)
-    error stop "raise_on_rank_zero: Passed FEXCEPT_MPI_SYNC_RAISE_EXC"
+    @:FEXCEPT_MPI_SYNC_RAISE_EXCEPTION(up_frame, exc)
+    error stop "raise_on_rank_zero: Passed FEXCEPT_MPI_SYNC_RAISE_EXCEPTION"
 
   end subroutine raise_on_rank_zero
 
@@ -141,7 +142,7 @@ end module fypp_mpi_cases
 program test_fypp_mpi
   use mpi_f08
   use fexcept_mpi, only : exception_t, general_error_t,&
-      & mpi_down_frame_t => ${FEXCEPT_MPI_FRAME_TYPE}$, peer_request_t
+      & mpi_down_frame_t => ${FEXCEPT_MPI_DOWN_FRAME_TYPE}$, peer_request_t
   use fypp_mpi_cases, only : expected_line, run_case
   implicit none (type, external)
 
@@ -155,11 +156,11 @@ program test_fypp_mpi
   call MPI_Comm_rank(MPI_COMM_WORLD, rank)
   call get_command_argument(1, case)
 
-  excf_guard: block
-    type(mpi_down_frame_t) :: excf_down
-    call run_case(excf_down, MPI_COMM_WORLD, trim(case))
-    @:FEXCEPT_MPI_CATCH(excf_down, exc)
-  end block excf_guard
+  frame_guard: block
+    type(mpi_down_frame_t) :: down_frame
+    call run_case(down_frame, MPI_COMM_WORLD, trim(case))
+    @:FEXCEPT_MPI_CATCH(down_frame, exc)
+  end block frame_guard
 
   ok = allocated(exc)
   if (ok) then

@@ -63,15 +63,15 @@ endif ()
 set(compile_fail_cases
   none
   raise_error_mpi
-  raise_exc_mpi
+  raise_exception_mpi
   propagate_serial
   sync_propagate_with_serial
   propagate_from_serial_with_mpi
   propagate_to_serial_with_mpi
   set_comm
-  sync_raise_exc_with_frame
-  sync_raise_exc_with_error
-  sync_raise_exc_nonalloc
+  sync_raise_exception_with_frame
+  sync_raise_exception_with_error
+  sync_raise_exception_nonalloc
 )
 foreach (case IN LISTS compile_fail_cases)
   string(TOUPPER "${case}" ucase)

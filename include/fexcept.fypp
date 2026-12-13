@@ -17,17 +17,18 @@
 
 #! Type of the locally declared (downstream) serial exception frames
 #:if FEXCEPT_DEBUG_MODE
-  #:set FEXCEPT_FRAME_TYPE = 'checked_exception_frame_t'
+  #:set FEXCEPT_DOWN_FRAME_TYPE = 'checked_exception_frame_t'
 #:else
-  #:set FEXCEPT_FRAME_TYPE = 'exception_frame_t'
+  #:set FEXCEPT_DOWN_FRAME_TYPE = 'exception_frame_t'
 #:endif
 
 
 #! Creates an exception (type(exception_t), allocatable) from an error, recording the location of
 #! the macro. If the exception is already allocated, it is kept unchanged (the first error wins) and
-#! ERROR is not evaluated. Rank-local operation. The exception can be raised via FEXCEPT_RAISE_EXC
-#! in serial code. In MPI code, it must be passed to FEXCEPT_MPI_SYNC_RAISE_EXC on all ranks.
-#:def FEXCEPT_CREATE_EXC(EXC, ERROR)
+#! ERROR is not evaluated. Rank-local operation. The exception can be raised via
+#! FEXCEPT_RAISE_EXCEPTION in serial code. In MPI code, it must be passed to
+#! FEXCEPT_MPI_SYNC_RAISE_EXCEPTION on all ranks.
+#:def FEXCEPT_CREATE_EXCEPTION(EXC, ERROR)
 block
   if (.not. allocated(${EXC}$)) then
     allocate(${EXC}$)
@@ -42,50 +43,50 @@ end block
 #! Initializes the upstream exception frame, which then needs handling by the caller. Must be the
 #! first statement of every routine receiving an exception frame as formal argument. Stops the
 #! program if a checked frame still needs handling (passed on without having been handled).
-#:def FEXCEPT_INIT_FRAME(EXCF)
+#:def FEXCEPT_INIT_UP_FRAME(UP_FRAME)
 block
-  call ${EXCF}$%init(file="${_FILE_}$", line=${_LINE_}$)
+  call ${UP_FRAME}$%init(file="${_FILE_}$", line=${_LINE_}$)
 end block
 #:enddef
 
 
 #! Raises an exception created from an error (class(error_t)) in the upstream exception frame and
 #! returns. The exception gets the location of the macro.
-#:def FEXCEPT_RAISE_ERROR(EXCF, ERROR)
+#:def FEXCEPT_RAISE_ERROR(UP_FRAME, ERROR)
 block
-  call ${EXCF}$%raise_error(${ERROR}$, file="${_FILE_}$", line=${_LINE_}$)
+  call ${UP_FRAME}$%raise_error(${ERROR}$, file="${_FILE_}$", line=${_LINE_}$)
   return
 end block
 #:enddef
 
 
-#! Raises an existing exception (type(exception_t), allocatable, e.g. created via FEXCEPT_CREATE_EXC
-#! or caught via FEXCEPT_CATCH) in the upstream exception frame and returns if it is allocated.
-#! Otherwise execution continues normally. The exception keeps its own location (the location of
-#! the macro is used only if it has none). The exception is unallocated on exit.
-#:def FEXCEPT_RAISE_EXC(EXCF, EXC)
+#! Raises an existing exception (type(exception_t), allocatable, e.g. created via
+#! FEXCEPT_CREATE_EXCEPTION or caught via FEXCEPT_CATCH) in the upstream exception frame and returns
+#! if it is allocated. Otherwise execution continues normally. The exception keeps its own location
+#! (the location of the macro is used only if it has none). The exception is unallocated on exit.
+#:def FEXCEPT_RAISE_EXCEPTION(UP_FRAME, EXC)
 block
-  call ${EXCF}$%raise_exc(${EXC}$, file="${_FILE_}$", line=${_LINE_}$)
-  if (${EXCF}$%has_exception()) return
+  call ${UP_FRAME}$%raise_exception(${EXC}$, file="${_FILE_}$", line=${_LINE_}$)
+  if (${UP_FRAME}$%has_exception()) return
 end block
 #:enddef
 
 
 #! Propagates the exception status of a downstream exception frame into the upstream exception
 #! frame and returns if there was an exception.
-#:def FEXCEPT_PROPAGATE(EXCF_DOWN, EXCF)
+#:def FEXCEPT_PROPAGATE(DOWN_FRAME, UP_FRAME)
 block
-  call ${EXCF_DOWN}$%propagate(${EXCF}$, file="${_FILE_}$", line=${_LINE_}$)
-  if (${EXCF}$%has_exception()) return
+  call ${DOWN_FRAME}$%propagate(${UP_FRAME}$, file="${_FILE_}$", line=${_LINE_}$)
+  if (${UP_FRAME}$%has_exception()) return
 end block
 #:enddef
 
 
 #! Moves the exception (if any) of a downstream exception frame into an exception
 #! (type(exception_t), allocatable) for local handling.
-#:def FEXCEPT_CATCH(EXCF_DOWN, EXC)
+#:def FEXCEPT_CATCH(DOWN_FRAME, EXC)
 block
-  call ${EXCF_DOWN}$%catch(${EXC}$, file="${_FILE_}$", line=${_LINE_}$)
+  call ${DOWN_FRAME}$%catch(${EXC}$, file="${_FILE_}$", line=${_LINE_}$)
 end block
 #:enddef
 

@@ -23,7 +23,7 @@ contains
     class(mpi_exception_frame_t), intent(in) :: this
     logical :: has_exception
 
-    has_exception = this%excf_%has_exception()
+    has_exception = this%serial_frame_%has_exception()
 
   end function mpi_exception_frame_has_exception
 
@@ -35,7 +35,7 @@ contains
     integer, intent(in) :: line
 
     this%comm_ = comm
-    call this%excf_%init(file, line)
+    call this%serial_frame_%init(file, line)
 
   end subroutine mpi_exception_frame_init
 
@@ -46,26 +46,26 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    call check_init_(this%excf_, frame_kinds%mpi, this%init_location, file, line)
+    call check_init_(this%serial_frame_, frame_kinds%mpi, this%init_location, file, line)
     this%init_location = source_location_t(file, line)
     call this%mpi_exception_frame_t%init(comm, file, line)
 
   end subroutine checked_mpi_exception_frame_init
 
 
-  module subroutine mpi_exception_frame_sync_raise_exc(this, exc, file, line)
+  module subroutine mpi_exception_frame_sync_raise_exception(this, exc, file, line)
     class(mpi_exception_frame_t), intent(inout) :: this
     type(exception_t), allocatable, intent(inout) :: exc
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    call this%excf_%raise_exc(exc, file, line)
+    call this%serial_frame_%raise_exception(exc, file, line)
     call sync_(this, file, line)
 
-  end subroutine mpi_exception_frame_sync_raise_exc
+  end subroutine mpi_exception_frame_sync_raise_exception
 
 
-  module subroutine checked_mpi_exception_frame_sync_raise_exc(this, exc, file, line)
+  module subroutine checked_mpi_exception_frame_sync_raise_exception(this, exc, file, line)
     class(checked_mpi_exception_frame_t), intent(inout) :: this
     type(exception_t), allocatable, intent(inout) :: exc
     character(*), intent(in) :: file
@@ -73,14 +73,14 @@ contains
 
     logical :: had_location
 
-    call check_raise_(this%excf_, frame_kinds%mpi, this%init_location, file, line)
+    call check_raise_(this%serial_frame_, frame_kinds%mpi, this%init_location, file, line)
     had_location = allocated(exc)
     if (had_location) had_location = allocated(exc%location%file)
-    call this%mpi_exception_frame_t%sync_raise_exc(exc, file, line)
+    call this%mpi_exception_frame_t%sync_raise_exception(exc, file, line)
     ! If the exception had a location already, this point is recorded as propagation point
-    if (had_location) call this%excf_%record_propagation(file, line)
+    if (had_location) call this%serial_frame_%record_propagation(file, line)
 
-  end subroutine checked_mpi_exception_frame_sync_raise_exc
+  end subroutine checked_mpi_exception_frame_sync_raise_exception
 
 
   module subroutine mpi_exception_frame_sync_propagate(this, upstream, file, line)
@@ -89,7 +89,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    call this%excf_%propagate(upstream%excf_, file, line)
+    call this%serial_frame_%propagate(upstream%serial_frame_, file, line)
     if (this%comm_ /= upstream%comm_) call sync_(upstream, file, line)
 
   end subroutine mpi_exception_frame_sync_propagate
@@ -104,11 +104,11 @@ contains
     logical :: had_exception
 
     call check_propagation_(&
-        & this%excf_, upstream%excf_, frame_kinds%mpi, frame_kinds%mpi, file, line)
-    had_exception = this%excf_%has_exception()
+        & this%serial_frame_, upstream%serial_frame_, frame_kinds%mpi, frame_kinds%mpi, file, line)
+    had_exception = this%serial_frame_%has_exception()
     call this%mpi_exception_frame_t%sync_propagate(upstream, file, line)
     ! Placeholders created by the synchronization start here and need no record
-    if (had_exception) call upstream%excf_%record_propagation(file, line)
+    if (had_exception) call upstream%serial_frame_%record_propagation(file, line)
 
   end subroutine checked_mpi_exception_frame_sync_propagate
 
@@ -119,7 +119,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    call this%excf_%catch(exc, file, line)
+    call this%serial_frame_%catch(exc, file, line)
 
   end subroutine mpi_exception_frame_catch
 
@@ -130,7 +130,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    call check_catch_(this%excf_, frame_kinds%mpi, file, line)
+    call check_catch_(this%serial_frame_, frame_kinds%mpi, file, line)
     call this%mpi_exception_frame_t%catch(exc, file, line)
 
   end subroutine checked_mpi_exception_frame_catch
@@ -142,7 +142,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    call this%excf_%propagate(upstream, file, line)
+    call this%serial_frame_%propagate(upstream, file, line)
 
   end subroutine mpi_exception_frame_propagate_to_serial
 
@@ -153,15 +153,16 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    call check_propagation_(this%excf_, upstream, frame_kinds%mpi, frame_kinds%serial, file, line)
+    call check_propagation_(&
+        & this%serial_frame_, upstream, frame_kinds%mpi, frame_kinds%serial, file, line)
     call this%mpi_exception_frame_t%propagate_to_serial(upstream, file, line)
     call upstream%record_propagation(file, line)
 
   end subroutine checked_mpi_exception_frame_propagate_to_serial
 
 
-  module subroutine mpi_exception_frame_sync_propagate_from_serial(excf_down, this, file, line)
-    class(exception_frame_t), intent(inout) :: excf_down
+  module subroutine mpi_exception_frame_sync_propagate_from_serial(down_frame, this, file, line)
+    class(exception_frame_t), intent(inout) :: down_frame
     class(mpi_exception_frame_t), intent(inout) :: this
     character(*), intent(in) :: file
     integer, intent(in) :: line
@@ -169,12 +170,12 @@ contains
     ! The checks and the recording of the propagation step are done by the propagate() method of the
     ! serial downstream frame, if it is a checked one. The frames are checked here before, so that
     ! the diagnostics refer to the actual kind of the upstream frame.
-    select type (excf_down)
+    select type (down_frame)
     class is (checked_exception_frame_t)
       call check_propagation_(&
-          & excf_down, this%excf_, frame_kinds%serial, frame_kinds%mpi, file, line)
+          & down_frame, this%serial_frame_, frame_kinds%serial, frame_kinds%mpi, file, line)
     end select
-    call excf_down%propagate(this%excf_, file, line)
+    call down_frame%propagate(this%serial_frame_, file, line)
     call sync_(this, file, line)
 
   end subroutine mpi_exception_frame_sync_propagate_from_serial
@@ -183,7 +184,7 @@ contains
   module subroutine checked_mpi_exception_frame_final(this)
     type(checked_mpi_exception_frame_t), intent(in) :: this
 
-    call check_final_(this%excf_, frame_kinds%mpi, this%init_location)
+    call check_final_(this%serial_frame_, frame_kinds%mpi, this%init_location)
 
   end subroutine checked_mpi_exception_frame_final
 
@@ -196,11 +197,11 @@ contains
 
     logical :: has_exception_local, has_exception_global
 
-    has_exception_local = this%excf_%has_exception()
+    has_exception_local = this%serial_frame_%has_exception()
     call MPI_Allreduce(has_exception_local, has_exception_global, 1, MPI_LOGICAL, MPI_LOR,&
         & this%comm_)
     if (has_exception_global .and. .not. has_exception_local) then
-      call this%excf_%raise_error(peer_request_t(), file=file, line=line)
+      call this%serial_frame_%raise_error(peer_request_t(), file=file, line=line)
     end if
 
   end subroutine sync_

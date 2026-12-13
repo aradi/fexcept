@@ -25,12 +25,12 @@ module fexcept_optmpi_nompi
   type :: optmpi_exception_frame_t
 
     !> Underlying serial exception frame carrying the exception and the handling status
-    type(exception_frame_t), private :: excf_
+    type(exception_frame_t), private :: serial_frame_
 
   contains
     procedure :: has_exception => optmpi_exception_frame_has_exception
     procedure :: init => optmpi_exception_frame_init
-    procedure :: sync_raise_exc => optmpi_exception_frame_sync_raise_exc
+    procedure :: sync_raise_exception => optmpi_exception_frame_sync_raise_exception
     procedure :: sync_propagate => optmpi_exception_frame_sync_propagate
     procedure :: catch => optmpi_exception_frame_catch
     procedure :: propagate_to_serial => optmpi_exception_frame_propagate_to_serial
@@ -45,12 +45,12 @@ module fexcept_optmpi_nompi
   !!
   type, extends(optmpi_exception_frame_t) :: checked_optmpi_exception_frame_t
 
-    !> Location of the last initialization (FEXCEPT_OPTMPI_INIT_FRAME in the called routine)
+    !> Location of the last initialization (FEXCEPT_OPTMPI_INIT_UP_FRAME in the called routine)
     type(source_location_t), private :: init_location
 
   contains
     procedure :: init => checked_optmpi_exception_frame_init
-    procedure :: sync_raise_exc => checked_optmpi_exception_frame_sync_raise_exc
+    procedure :: sync_raise_exception => checked_optmpi_exception_frame_sync_raise_exception
     procedure :: sync_propagate => checked_optmpi_exception_frame_sync_propagate
     procedure :: catch => checked_optmpi_exception_frame_catch
     procedure :: propagate_to_serial => checked_optmpi_exception_frame_propagate_to_serial
@@ -77,7 +77,7 @@ module fexcept_optmpi_nompi
     !!
     !! Counterpart of mpi_exception_frame_t%init without communicator.
     !!
-    !! Should be invoked through the macro FEXCEPT_OPTMPI_INIT_FRAME
+    !! Should be invoked through the macro FEXCEPT_OPTMPI_INIT_UP_FRAME
     !!
     module subroutine optmpi_exception_frame_init(this, file, line)
 
@@ -95,11 +95,11 @@ module fexcept_optmpi_nompi
 
     !> Raises an exception (if allocated)
     !!
-    !! Counterpart of mpi_exception_frame_t%sync_raise_exc without synchronization.
+    !! Counterpart of mpi_exception_frame_t%sync_raise_exception without synchronization.
     !!
-    !! Should be invoked through the macro FEXCEPT_OPTMPI_SYNC_RAISE_EXC
+    !! Should be invoked through the macro FEXCEPT_OPTMPI_SYNC_RAISE_EXCEPTION
     !!
-    module subroutine optmpi_exception_frame_sync_raise_exc(this, exc, file, line)
+    module subroutine optmpi_exception_frame_sync_raise_exception(this, exc, file, line)
 
       !> Instance (upstream exception frame)
       class(optmpi_exception_frame_t), intent(inout) :: this
@@ -113,7 +113,7 @@ module fexcept_optmpi_nompi
       !> Line of the raise, used as location only if the exception does not carry one yet
       integer, intent(in) :: line
 
-    end subroutine optmpi_exception_frame_sync_raise_exc
+    end subroutine optmpi_exception_frame_sync_raise_exception
 
 
     !> Propagates the exception status to the upstream frame (handling this frame)
@@ -189,11 +189,11 @@ module fexcept_optmpi_nompi
     !!
     !! Should be invoked through the macro FEXCEPT_OPTMPI_SYNC_PROPAGATE_FROM_SERIAL
     !!
-    module subroutine optmpi_exception_frame_sync_propagate_from_serial(excf_down, this, file,&
+    module subroutine optmpi_exception_frame_sync_propagate_from_serial(down_frame, this, file,&
         & line)
 
       !> Downstream serial exception frame
-      class(exception_frame_t), intent(inout) :: excf_down
+      class(exception_frame_t), intent(inout) :: down_frame
 
       !> Instance (upstream exception frame)
       class(optmpi_exception_frame_t), intent(inout) :: this
@@ -211,7 +211,7 @@ module fexcept_optmpi_nompi
     !!
     !! Stops if a frame which still needs handling has been passed on (see the serial counterpart).
     !!
-    !! Should be invoked through the macro FEXCEPT_OPTMPI_INIT_FRAME
+    !! Should be invoked through the macro FEXCEPT_OPTMPI_INIT_UP_FRAME
     !!
     module subroutine checked_optmpi_exception_frame_init(this, file, line)
 
@@ -230,11 +230,11 @@ module fexcept_optmpi_nompi
     !> Raises an exception after checking the frame
     !!
     !! If the exception already carries a location (re-raise or exception created via
-    !! FEXCEPT_CREATE_EXC), the location of the raise is recorded as a propagation step.
+    !! FEXCEPT_CREATE_EXCEPTION), the location of the raise is recorded as a propagation step.
     !!
-    !! Should be invoked through the macro FEXCEPT_OPTMPI_SYNC_RAISE_EXC
+    !! Should be invoked through the macro FEXCEPT_OPTMPI_SYNC_RAISE_EXCEPTION
     !!
-    module subroutine checked_optmpi_exception_frame_sync_raise_exc(this, exc, file, line)
+    module subroutine checked_optmpi_exception_frame_sync_raise_exception(this, exc, file, line)
 
       !> Instance (upstream exception frame)
       class(checked_optmpi_exception_frame_t), intent(inout) :: this
@@ -248,7 +248,7 @@ module fexcept_optmpi_nompi
       !> Line of the raise, used as location only if the exception does not carry one yet
       integer, intent(in) :: line
 
-    end subroutine checked_optmpi_exception_frame_sync_raise_exc
+    end subroutine checked_optmpi_exception_frame_sync_raise_exception
 
 
     !> Propagates the exception status after checking both frames

@@ -67,29 +67,29 @@ remarks](#general-remarks-on-compiling-code-using-fexcept) ·
 
 ## Quick start
 
-A routine which can fail takes an exception frame as argument, initializes it
-as its first statement, and raises errors into it if necessary.
+A routine which can fail takes an (upstream) exception frame as argument,
+initializes it as its first statement, and raises errors into it if necessary.
 
 ```fortran
 ! Include fpp-style macros which all Fortran compilers can deal with
 #include "fexcept.fpp"
 
 module my_library
-  use fexcept, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t, exception_t,&
+  use fexcept, only : down_frame_t => FEXCEPT_DOWN_FRAME_TYPE, exception_frame_t, exception_t,&
       & general_error_t
 ...
 contains
 
   !> This routine raises an exception under certain conditions
-  subroutine may_raise(excf)
-    class(exception_frame_t), intent(inout) :: excf
+  subroutine may_raise(up_frame)
+    class(exception_frame_t), intent(inout) :: up_frame
 
     ! Initialize the received exception frame as first statement of the scope
-    FEXCEPT_INIT_FRAME(excf)
+    FEXCEPT_INIT_UP_FRAME(up_frame)
 
     ! Raise an error as exception if conditions require one
     if (...) then
-      FEXCEPT_RAISE_ERROR(excf, general_error_t(message="Houston, we have a problem"))
+      FEXCEPT_RAISE_ERROR(up_frame, general_error_t(message="Houston, we have a problem"))
     end if
 
   end subroutine may_raise
@@ -101,20 +101,20 @@ exception was raised) ...
 
 ```fortran
   !> This routine just passes the exception status upwards
-  subroutine propagate_exception(excf)
-    class(exception_frame_t), intent(inout) :: excf
+  subroutine propagate_exception(up_frame)
+    class(exception_frame_t), intent(inout) :: up_frame
 
     ! Downstream exception frame to be passed to routines called from here
-    type(down_frame_t) :: excf_down
+    type(down_frame_t) :: down_frame
 
     ! Initialize the received exception frame as first statement of the scope
-    FEXCEPT_INIT_FRAME(excf)
+    FEXCEPT_INIT_UP_FRAME(up_frame)
 
     ! Pass the downstream frame to the routine which might raise an exception
-    call may_raise(excf_down)
+    call may_raise(down_frame)
 
     ! Propagate the exception upwards if one was raised
-    FEXCEPT_PROPAGATE(excf_down, excf)
+    FEXCEPT_PROPAGATE(down_frame, up_frame)
 
     ! ... only reached if no exception was raised in may_raise()
 
@@ -128,17 +128,17 @@ exception was raised) ...
   subroutine catch_exception()
 
     ! Downstream exception frame to be passed to routines called from here
-    type(down_frame_t) :: excf_down
+    type(down_frame_t) :: down_frame
 
     ! Storage for a possible exception (if one was raised)
     type(exception_t), allocatable :: exc
 
     ! Call the routine which might raise (or transfer) an exception
-    call propagate_exception(excf_down)
+    call propagate_exception(down_frame)
 
     ! Handle the frame by extracting the exception from it
     ! (exc remains unallocated if no exception was raised)
-    FEXCEPT_CATCH(excf_down, exc)
+    FEXCEPT_CATCH(down_frame, exc)
     if (allocated(exc)) then
       write(*, "(2a)") "Error: ", exc%error%as_string()
       write(*, "(2a)") "Location: ", exc%location%as_string()
@@ -149,15 +149,15 @@ exception was raised) ...
 
 That is the whole pattern:
 
-* execute `FEXCEPT_INIT_FRAME` at the start of every routine *receiving* a
-  frame (as `class(exception_frame_t), intent(inout)` argument), and
+* execute `FEXCEPT_INIT_UP_FRAME` at the start of every routine *receiving* an
+  upstream frame as `class(exception_frame_t), intent(inout)` argument, and
 
-* execute `FEXCEPT_PROPAGATE` or `FEXCEPT_CATCH` after every call *passing* one
-  (as a `type(down_frame_t)` instance).
+* execute `FEXCEPT_PROPAGATE` or `FEXCEPT_CATCH` after every call *passing* a
+  downsteam one as a `type(down_frame_t)` instance.
 
 If you forget any of these, the program stops with a run-time error in debug
 mode, **even if no exception was actually raised**. Whether these checks are
-carried out is decided by `FEXCEPT_FRAME_TYPE`, which resolves to different
+carried out is decided by `FEXCEPT_DOWN_FRAME_TYPE`, which resolves to different
 types depending on whether the code using FExcept is built in debug or
 production mode. Debug mode is selected by defining `FEXCEPT_DEBUG=1` when
 compiling/preprocessing. The mode (debug or production) is chosen per source

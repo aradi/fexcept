@@ -10,7 +10,7 @@ target_link_libraries(test_serial_cases PRIVATE fexcept)
 target_compile_definitions(test_serial_cases PRIVATE FEXCEPT_DEBUG=$<CONFIG:Debug>)
 
 set(positive_cases
-  no_error raise_error raise_exc raise_exc_unallocated rethrow error_code stop_request
+  no_error raise_error raise_exception raise_exception_unallocated rethrow error_code stop_request
 )
 # Misuse cases that must be detected (only checked in debug mode). The regular expressions match
 # the stop message without the compiler dependent prefix (e.g. "ERROR STOP " for gfortran).
@@ -46,9 +46,9 @@ endif ()
 set(
   compile_fail_cases
   none
-  raise_error_with_exc
-  raise_exc_with_error
-  raise_exc_nonalloc
+  raise_error_with_exception
+  raise_exception_with_error
+  raise_exception_nonalloc
 )
 foreach (case IN LISTS compile_fail_cases)
   string(TOUPPER "${case}" ucase)

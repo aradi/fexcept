@@ -46,22 +46,22 @@ exception frames with and without MPI, the macros map to their `FEXCEPT_MPI_`
 counterparts (except the initialization), which do not communicate if MPI is
 disabled.
 
-| Macro                                                         | Purpose                                                    |
-|---------------------------------------------------------------|------------------------------------------------------------|
-| `FEXCEPT_OPTMPI_MODULE`                                       | Module providing the frames, resolves either to `fexcept_optmpi_mpi` or to `fexcept_optmpi_nompi` |
-| `FEXCEPT_OPTMPI_FRAME_TYPE`                                   | Type of the downstream frames (import it as `optmpi_down_frame_t`) |
-| `FEXCEPT_OPTMPI_INIT_FRAME(excf, comm)`                       | Initializes the upstream frame (the communicator is ignored if MPI is disabled) |
-| `FEXCEPT_OPTMPI_SYNC_RAISE_EXC(excf, exc)`                    | See `FEXCEPT_MPI_SYNC_RAISE_EXC`                           |
-| `FEXCEPT_OPTMPI_SYNC_PROPAGATE(excf_down, excf)`              | See `FEXCEPT_MPI_SYNC_PROPAGATE`                           |
-| `FEXCEPT_OPTMPI_SYNC_PROPAGATE_FROM_SERIAL(excf_down, excf)`  | See `FEXCEPT_MPI_SYNC_PROPAGATE_FROM_SERIAL`               |
-| `FEXCEPT_OPTMPI_PROPAGATE_TO_SERIAL(excf_down, excf)`         | See `FEXCEPT_MPI_PROPAGATE_TO_SERIAL`                      |
-| `FEXCEPT_OPTMPI_CATCH(excf_down, exc)`                        | See `FEXCEPT_MPI_CATCH`                                    |
+| Macro                                                             | Purpose                                                    |
+|-------------------------------------------------------------------|------------------------------------------------------------|
+| `FEXCEPT_OPTMPI_MODULE`                                           | Module providing the frames, resolves either to `fexcept_optmpi_mpi` or to `fexcept_optmpi_nompi` |
+| `FEXCEPT_OPTMPI_DOWN_FRAME_TYPE`                                  | Type of the downstream frames (import it as `optmpi_down_frame_t`) |
+| `FEXCEPT_OPTMPI_INIT_UP_FRAME(up_frame, comm)`                    | Initializes the upstream frame (the communicator is ignored if MPI is disabled) |
+| `FEXCEPT_OPTMPI_SYNC_RAISE_EXCEPTION(up_frame, exc)`              | See `FEXCEPT_MPI_SYNC_RAISE_EXCEPTION`                     |
+| `FEXCEPT_OPTMPI_SYNC_PROPAGATE(down_frame, up_frame)`             | See `FEXCEPT_MPI_SYNC_PROPAGATE`                           |
+| `FEXCEPT_OPTMPI_SYNC_PROPAGATE_FROM_SERIAL(down_frame, up_frame)` | See `FEXCEPT_MPI_SYNC_PROPAGATE_FROM_SERIAL`               |
+| `FEXCEPT_OPTMPI_PROPAGATE_TO_SERIAL(down_frame, up_frame)`        | See `FEXCEPT_MPI_PROPAGATE_TO_SERIAL`                      |
+| `FEXCEPT_OPTMPI_CATCH(down_frame, exc)`                           | See `FEXCEPT_MPI_CATCH`                                    |
 
 The upstream frame is declared as `class(optmpi_exception_frame_t),
 intent(inout)`. If MPI is disabled, the communicator argument of
-`FEXCEPT_OPTMPI_INIT_FRAME` is removed by the preprocessor, so it may refer to
-entities which only exist if MPI is enabled (e.g. `MPI_COMM_WORLD`). To keep the
-interfaces of the collective routines the same with and without MPI, it is
+`FEXCEPT_OPTMPI_INIT_UP_FRAME` is removed by the preprocessor, so it may refer
+to entities which only exist if MPI is enabled (e.g. `MPI_COMM_WORLD`). To keep
+the interfaces of the collective routines the same with and without MPI, it is
 nevertheless convenient to pass the communicator in a project-defined wrapper
 type, which exists with and without MPI (as in the example below).
 
@@ -75,7 +75,7 @@ module my_routines
   use mpi_f08, only : MPI_Comm
 #endif
   use FEXCEPT_OPTMPI_MODULE, only : exception_t, general_error_t,&
-      & optmpi_down_frame_t => FEXCEPT_OPTMPI_FRAME_TYPE, optmpi_exception_frame_t
+      & optmpi_down_frame_t => FEXCEPT_OPTMPI_DOWN_FRAME_TYPE, optmpi_exception_frame_t
   implicit none (type, external)
 
   !> Communicator wrapper (existing with and without MPI)
@@ -88,29 +88,29 @@ module my_routines
 
 contains
 
-  subroutine raise_on_rank_zero(excf, comm)
-    class(optmpi_exception_frame_t), intent(inout) :: excf
+  subroutine raise_on_rank_zero(up_frame, comm)
+    class(optmpi_exception_frame_t), intent(inout) :: up_frame
     type(comm_t), intent(in) :: comm
 
     type(exception_t), allocatable :: exc
 
-    FEXCEPT_OPTMPI_INIT_FRAME(excf, comm%comm)
+    FEXCEPT_OPTMPI_INIT_UP_FRAME(up_frame, comm%comm)
     if (comm%rank == 0) then
-      FEXCEPT_CREATE_EXC(exc, general_error_t(message="Error on rank 0"))
+      FEXCEPT_CREATE_EXCEPTION(exc, general_error_t(message="Error on rank 0"))
     end if
-    FEXCEPT_OPTMPI_SYNC_RAISE_EXC(excf, exc)
+    FEXCEPT_OPTMPI_SYNC_RAISE_EXCEPTION(up_frame, exc)
 
   end subroutine raise_on_rank_zero
 
-  subroutine pass_through(excf, comm)
-    class(optmpi_exception_frame_t), intent(inout) :: excf
+  subroutine pass_through(up_frame, comm)
+    class(optmpi_exception_frame_t), intent(inout) :: up_frame
     type(comm_t), intent(in) :: comm
 
-    type(optmpi_down_frame_t) :: excf_down
+    type(optmpi_down_frame_t) :: down_frame
 
-    FEXCEPT_OPTMPI_INIT_FRAME(excf, comm%comm)
-    call raise_on_rank_zero(excf_down, comm)
-    FEXCEPT_OPTMPI_SYNC_PROPAGATE(excf_down, excf)
+    FEXCEPT_OPTMPI_INIT_UP_FRAME(up_frame, comm%comm)
+    call raise_on_rank_zero(down_frame, comm)
+    FEXCEPT_OPTMPI_SYNC_PROPAGATE(down_frame, up_frame)
 
   end subroutine pass_through
 

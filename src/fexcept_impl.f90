@@ -154,12 +154,12 @@ contains
 
     allocate(exc)
     allocate(exc%error, source=error)
-    call this%raise_exc(exc, file, line)
+    call this%raise_exception(exc, file, line)
 
   end subroutine exception_frame_raise_error
 
 
-  module subroutine exception_frame_raise_exc(this, exc, file, line)
+  module subroutine exception_frame_raise_exception(this, exc, file, line)
     class(exception_frame_t), intent(inout) :: this
     type(exception_t), allocatable, intent(inout) :: exc
     character(*), intent(in) :: file
@@ -170,10 +170,10 @@ contains
     end if
     call move_alloc(exc, this%exc_)
 
-  end subroutine exception_frame_raise_exc
+  end subroutine exception_frame_raise_exception
 
 
-  module subroutine checked_exception_frame_raise_exc(this, exc, file, line)
+  module subroutine checked_exception_frame_raise_exception(this, exc, file, line)
     class(checked_exception_frame_t), intent(inout) :: this
     type(exception_t), allocatable, intent(inout) :: exc
     character(*), intent(in) :: file
@@ -184,9 +184,9 @@ contains
     if (allocated(exc)) then
       if (allocated(exc%location%file)) call record_propagation_(exc, file, line)
     end if
-    call this%exception_frame_t%raise_exc(exc, file, line)
+    call this%exception_frame_t%raise_exception(exc, file, line)
 
-  end subroutine checked_exception_frame_raise_exc
+  end subroutine checked_exception_frame_raise_exception
 
 
   module subroutine exception_frame_propagate(this, upstream, file, line)

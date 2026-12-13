@@ -13,7 +13,7 @@
 !! "fail_") contain a misuse that must be detected in debug mode via ERROR STOP.
 !!
 module serial_cases
-  use fexcept, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t, exception_t,&
+  use fexcept, only : down_frame_t => FEXCEPT_DOWN_FRAME_TYPE, exception_frame_t, exception_t,&
       & general_error_t, stop_request_t
   implicit none (type, external)
 
@@ -41,63 +41,63 @@ contains
 
 
   !> Runs a given test case
-  subroutine run_case(excf, case)
+  subroutine run_case(up_frame, case)
 
     !> Upstream exception frame
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
     !> Name of the test case to run
     character(*), intent(in) :: case
 
-    type(down_frame_t) :: excf_down
+    type(down_frame_t) :: down_frame
 
-    FEXCEPT_INIT_FRAME(excf)
+    FEXCEPT_INIT_UP_FRAME(up_frame)
     ! Propagation steps are appended by the test routines
     expected_trace = [integer ::]
 
     select case (case)
 
     case ("no_error")
-      call raise_error(excf_down, .false.)
+      call raise_error(down_frame, .false.)
 
     case ("raise_error")
-      call raise_error(excf_down, .true.)
+      call raise_error(down_frame, .true.)
 
-    case ("raise_exc")
-      call raise_exc(excf_down, .true.)
+    case ("raise_exception")
+      call raise_exception(down_frame, .true.)
 
-    case ("raise_exc_unallocated")
-      call raise_exc(excf_down, .false.)
+    case ("raise_exception_unallocated")
+      call raise_exception(down_frame, .false.)
 
     case ("rethrow")
-      call rethrow(excf_down)
+      call rethrow(down_frame)
 
     case ("error_code")
-      call raise_error_code(excf_down)
+      call raise_error_code(down_frame)
 
     case ("stop_request")
-      call request_stop(excf_down)
+      call request_stop(down_frame)
 
     case ("fail_missing_init_frame")
       ! Raising (an unallocated exception) into a non-initialized frame
-      call missing_init_frame(excf_down)
+      call missing_init_frame(down_frame)
 
     case ("fail_unhandled")
       ! Frame goes out of scope without having been handled
-      call unhandled(excf_down)
+      call unhandled(down_frame)
 
     case ("fail_reuse")
       ! Frame passed to a routine again without having been handled
-      call raise_error(excf_down, .false.)
-      call raise_error(excf_down, .false.)
+      call raise_error(down_frame, .false.)
+      call raise_error(down_frame, .false.)
 
     case ("fail_pass_upstream")
       ! Upstream frame passed on directly instead of a local downstream frame
-      call pass_upstream(excf_down)
+      call pass_upstream(down_frame)
 
     case ("fail_unhandled_exception")
       ! Frame containing an exception goes out of scope without having been handled
-      call unhandled_exception(excf_down)
+      call unhandled_exception(down_frame)
 
     case default
       error stop "Unknown test case"
@@ -105,8 +105,8 @@ contains
     end select
 
     ! Propagating an exception is recorded as propagation step (macro in the next line)
-    if (excf_down%has_exception()) expected_trace = [expected_trace, __LINE__ + 1]
-    FEXCEPT_PROPAGATE(excf_down, excf)
+    if (down_frame%has_exception()) expected_trace = [expected_trace, __LINE__ + 1]
+    FEXCEPT_PROPAGATE(down_frame, up_frame)
 
   end subroutine run_case
 
@@ -117,19 +117,20 @@ contains
 
 
   !> Raises an error on request
-  subroutine raise_error(excf, raise)
+  subroutine raise_error(up_frame, raise)
 
     !> Upstream exception frame
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
     !> Whether an error should be raised
     logical, intent(in) :: raise
 
-    FEXCEPT_INIT_FRAME(excf)
+    FEXCEPT_INIT_UP_FRAME(up_frame)
 
     if (raise) then
       expected_message = "Raised error"
-      expected_line = __LINE__; FEXCEPT_RAISE_ERROR(excf, general_error_t(message="Raised error"))
+      expected_line = __LINE__ + 1
+      FEXCEPT_RAISE_ERROR(up_frame, general_error_t(message="Raised error"))
       error stop "raise_error: Passed FEXCEPT_RAISE_ERROR"
     end if
 
@@ -137,80 +138,85 @@ contains
 
 
   !> Raises an error with an error code
-  subroutine raise_error_code(excf)
+  subroutine raise_error_code(up_frame)
 
     !> Upstream exception frame
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
-    FEXCEPT_INIT_FRAME(excf)
+    FEXCEPT_INIT_UP_FRAME(up_frame)
 
     ! The code must be part of the string representation
     expected_message = "Coded error (code: 42)"
-    expected_line = __LINE__; FEXCEPT_RAISE_ERROR(excf, general_error_t("Coded error", 42))
+    expected_line = __LINE__; FEXCEPT_RAISE_ERROR(up_frame, general_error_t("Coded error", 42))
     error stop "raise_error_code: Passed FEXCEPT_RAISE_ERROR"
 
   end subroutine raise_error_code
 
 
   !> Raises a stop request
-  subroutine request_stop(excf)
+  subroutine request_stop(up_frame)
 
     !> Upstream exception frame
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
-    FEXCEPT_INIT_FRAME(excf)
+    FEXCEPT_INIT_UP_FRAME(up_frame)
 
     expected_message = "Converged"
     expected_stop = .true.
-    expected_line = __LINE__; FEXCEPT_RAISE_ERROR(excf, stop_request_t(message="Converged"))
+    expected_line = __LINE__; FEXCEPT_RAISE_ERROR(up_frame, stop_request_t(message="Converged"))
     error stop "request_stop: Passed FEXCEPT_RAISE_ERROR"
 
   end subroutine request_stop
 
 
   !> Creates an exception on request and raises it (returns only if it was created)
-  subroutine raise_exc(excf, create)
+  subroutine raise_exception(up_frame, create)
 
     !> Upstream exception frame
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
     !> Whether an exception should be created (and raised)
     logical, intent(in) :: create
 
     type(exception_t), allocatable :: exc
 
-    FEXCEPT_INIT_FRAME(excf)
+    FEXCEPT_INIT_UP_FRAME(up_frame)
 
     if (create) then
       expected_message = "Created error"
       ! The exception must keep the location of its creation
-      expected_line = __LINE__; FEXCEPT_CREATE_EXC(exc, general_error_t(message="Created error"))
+      expected_line = __LINE__ + 1
+      FEXCEPT_CREATE_EXCEPTION(exc, general_error_t(message="Created error"))
     end if
     ! Raising an exception with a location is recorded as propagation step
-    if (create) expected_trace = [expected_trace, __LINE__]; FEXCEPT_RAISE_EXC(excf, exc)
-    if (create) error stop "raise_exc: Passed FEXCEPT_RAISE_EXC with allocated exception"
-    if (allocated(exc)) error stop "raise_exc: Exception allocated after FEXCEPT_RAISE_EXC"
+    if (create) expected_trace = [expected_trace, __LINE__]; FEXCEPT_RAISE_EXCEPTION(up_frame, exc)
+    if (create) then
+      error stop "raise_exception: Passed FEXCEPT_RAISE_EXCEPTION with allocated exception"
+    end if
+    if (allocated(exc)) then
+      error stop "raise_exception: Exception allocated after FEXCEPT_RAISE_EXCEPTION"
+    end if
 
-  end subroutine raise_exc
+  end subroutine raise_exception
 
 
   !> Catches an exception of a downstream routine, inspects it and raises it again
-  subroutine rethrow(excf)
+  subroutine rethrow(up_frame)
 
     !> Upstream exception frame
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
-    type(down_frame_t) :: excf_down
+    type(down_frame_t) :: down_frame
     type(exception_t), allocatable :: exc
 
-    FEXCEPT_INIT_FRAME(excf)
+    FEXCEPT_INIT_UP_FRAME(up_frame)
 
-    call raise_error(excf_down, .true.)
-    FEXCEPT_CATCH(excf_down, exc)
+    call raise_error(down_frame, .true.)
+    FEXCEPT_CATCH(down_frame, exc)
     if (.not. allocated(exc)) error stop "rethrow: No exception caught"
     ! The exception must keep the location of the original raise, re-raising is recorded
-    expected_trace = [expected_trace, __LINE__]; FEXCEPT_RAISE_EXC(excf, exc)
-    error stop "rethrow: Passed FEXCEPT_RAISE_EXC"
+    expected_trace = [expected_trace, __LINE__]; FEXCEPT_RAISE_EXCEPTION(up_frame, exc)
+    error stop "rethrow: Passed FEXCEPT_RAISE_EXCEPTION"
 
   end subroutine rethrow
 
@@ -221,57 +227,57 @@ contains
 
 
   !> Misuse: upstream exception frame not initialized
-  subroutine missing_init_frame(excf)
+  subroutine missing_init_frame(up_frame)
 
     !> Upstream exception frame (intentionally not initialized)
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
     type(exception_t), allocatable :: exc
 
-    ! Missing: FEXCEPT_INIT_FRAME(excf)
-    FEXCEPT_RAISE_EXC(excf, exc)
+    ! Missing: FEXCEPT_INIT_UP_FRAME(up_frame)
+    FEXCEPT_RAISE_EXCEPTION(up_frame, exc)
 
   end subroutine missing_init_frame
 
 
   !> Misuse: downstream frame not handled
-  subroutine unhandled(excf)
+  subroutine unhandled(up_frame)
 
     !> Upstream exception frame
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
-    type(down_frame_t) :: excf_down
+    type(down_frame_t) :: down_frame
 
-    FEXCEPT_INIT_FRAME(excf)
-    call raise_error(excf_down, .false.)
-    ! Missing: handling of excf_down
+    FEXCEPT_INIT_UP_FRAME(up_frame)
+    call raise_error(down_frame, .false.)
+    ! Missing: handling of down_frame
 
   end subroutine unhandled
 
 
   !> Misuse: downstream frame containing an exception not handled
-  subroutine unhandled_exception(excf)
+  subroutine unhandled_exception(up_frame)
 
     !> Upstream exception frame
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
-    type(down_frame_t) :: excf_down
+    type(down_frame_t) :: down_frame
 
-    FEXCEPT_INIT_FRAME(excf)
-    call raise_error(excf_down, .true.)
-    ! Missing: handling of excf_down
+    FEXCEPT_INIT_UP_FRAME(up_frame)
+    call raise_error(down_frame, .true.)
+    ! Missing: handling of down_frame
 
   end subroutine unhandled_exception
 
 
   !> Misuse: upstream frame passed on directly
-  subroutine pass_upstream(excf)
+  subroutine pass_upstream(up_frame)
 
     !> Upstream exception frame
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
-    FEXCEPT_INIT_FRAME(excf)
-    call raise_error(excf, .false.)
+    FEXCEPT_INIT_UP_FRAME(up_frame)
+    call raise_error(up_frame, .false.)
 
   end subroutine pass_upstream
 
@@ -280,7 +286,7 @@ end module serial_cases
 
 !> Runs the serial test case given as command line argument and checks the result
 program test_serial_cases
-  use fexcept, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_t, propagation_info_t,&
+  use fexcept, only : down_frame_t => FEXCEPT_DOWN_FRAME_TYPE, exception_t, propagation_info_t,&
       & stop_request_t
   use serial_cases, only : expected_line, expected_message, expected_stop, expected_trace, run_case
   implicit none (type, external)
@@ -291,11 +297,11 @@ program test_serial_cases
 
   call get_command_argument(1, case)
 
-  excf_guard: block
-    type(down_frame_t) :: excf_down
-    call run_case(excf_down, trim(case))
-    FEXCEPT_CATCH(excf_down, exc)
-  end block excf_guard
+  frame_guard: block
+    type(down_frame_t) :: down_frame
+    call run_case(down_frame, trim(case))
+    FEXCEPT_CATCH(down_frame, exc)
+  end block frame_guard
 
   if (allocated(exc)) then
     ! The kind of the exception (stop request or error) is determined by its type

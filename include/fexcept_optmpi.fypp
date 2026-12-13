@@ -9,9 +9,9 @@
 #! When preprocessing the code, set the Fypp variable FEXCEPT_OPTMPI_WITH_MPI to 0 or 1 to select
 #! the mode, and use the FEXCEPT_OPTMPI_* macros to handle the optional MPI exception frames.
 #! FEXCEPT_OPTMPI_MODULE contains the name of the FExcept module to import,
-#! FEXCEPT_OPTMPI_FRAME_TYPE the type of the downstream exception frames. The communicator passed
-#! to FEXCEPT_OPTMPI_INIT_FRAME is ignored if MPI is disabled. Includes the macros for the serial
-#! and the MPI exception frames (fexcept.fypp, fexcept_mpi.fypp).
+#! FEXCEPT_OPTMPI_DOWN_FRAME_TYPE the type of the downstream exception frames. The communicator
+#! passed to FEXCEPT_OPTMPI_INIT_UP_FRAME is ignored if MPI is disabled. Includes the macros for the
+#! serial and the MPI exception frames (fexcept.fypp, fexcept_mpi.fypp).
 #!
 #! Note: the SYNC macros are collective operations if MPI is enabled. Calling them on a subset of
 #! the ranks deadlocks, which builds without MPI do not detect.
@@ -35,41 +35,41 @@
 
 #! Type of the locally declared (downstream) optional MPI exception frames
 #:if FEXCEPT_DEBUG_MODE
-  #:set FEXCEPT_OPTMPI_FRAME_TYPE = 'checked_optmpi_exception_frame_t'
+  #:set FEXCEPT_OPTMPI_DOWN_FRAME_TYPE = 'checked_optmpi_exception_frame_t'
 #:else
-  #:set FEXCEPT_OPTMPI_FRAME_TYPE = 'optmpi_exception_frame_t'
+  #:set FEXCEPT_OPTMPI_DOWN_FRAME_TYPE = 'optmpi_exception_frame_t'
 #:endif
 
 
 #! The optional MPI frames have the methods of the MPI exception frames in both modes, so the macros
 #! map to the MPI macros (only the initialization differs). The communicator is ignored if MPI is
 #! disabled.
-#:def FEXCEPT_OPTMPI_INIT_FRAME(EXCF, COMM)
+#:def FEXCEPT_OPTMPI_INIT_UP_FRAME(UP_FRAME, COMM)
 #:if FEXCEPT_OPTMPI_WITH_MPI
-$:FEXCEPT_MPI_INIT_FRAME(EXCF, COMM)
+$:FEXCEPT_MPI_INIT_UP_FRAME(UP_FRAME, COMM)
 #:else
-$:FEXCEPT_INIT_FRAME(EXCF)
+$:FEXCEPT_INIT_UP_FRAME(UP_FRAME)
 #:endif
 #:enddef
 
-#:def FEXCEPT_OPTMPI_SYNC_RAISE_EXC(EXCF, EXC)
-$:FEXCEPT_MPI_SYNC_RAISE_EXC(EXCF, EXC)
+#:def FEXCEPT_OPTMPI_SYNC_RAISE_EXCEPTION(UP_FRAME, EXC)
+$:FEXCEPT_MPI_SYNC_RAISE_EXCEPTION(UP_FRAME, EXC)
 #:enddef
 
-#:def FEXCEPT_OPTMPI_SYNC_PROPAGATE(EXCF_DOWN, EXCF)
-$:FEXCEPT_MPI_SYNC_PROPAGATE(EXCF_DOWN, EXCF)
+#:def FEXCEPT_OPTMPI_SYNC_PROPAGATE(DOWN_FRAME, UP_FRAME)
+$:FEXCEPT_MPI_SYNC_PROPAGATE(DOWN_FRAME, UP_FRAME)
 #:enddef
 
-#:def FEXCEPT_OPTMPI_SYNC_PROPAGATE_FROM_SERIAL(EXCF_DOWN, EXCF)
-$:FEXCEPT_MPI_SYNC_PROPAGATE_FROM_SERIAL(EXCF_DOWN, EXCF)
+#:def FEXCEPT_OPTMPI_SYNC_PROPAGATE_FROM_SERIAL(DOWN_FRAME, UP_FRAME)
+$:FEXCEPT_MPI_SYNC_PROPAGATE_FROM_SERIAL(DOWN_FRAME, UP_FRAME)
 #:enddef
 
-#:def FEXCEPT_OPTMPI_PROPAGATE_TO_SERIAL(EXCF_DOWN, EXCF)
-$:FEXCEPT_MPI_PROPAGATE_TO_SERIAL(EXCF_DOWN, EXCF)
+#:def FEXCEPT_OPTMPI_PROPAGATE_TO_SERIAL(DOWN_FRAME, UP_FRAME)
+$:FEXCEPT_MPI_PROPAGATE_TO_SERIAL(DOWN_FRAME, UP_FRAME)
 #:enddef
 
-#:def FEXCEPT_OPTMPI_CATCH(EXCF_DOWN, EXC)
-$:FEXCEPT_MPI_CATCH(EXCF_DOWN, EXC)
+#:def FEXCEPT_OPTMPI_CATCH(DOWN_FRAME, EXC)
+$:FEXCEPT_MPI_CATCH(DOWN_FRAME, EXC)
 #:enddef
 
 #:endif

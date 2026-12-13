@@ -17,14 +17,14 @@ documents ([serial](serial.md), [MPI](mpi.md), [optional MPI](optmpi.md),
 |---|---|---|---|---|
 | Include file | `fexcept.fpp` | `fexcept_mpi.fpp` | `fexcept_optmpi.fpp` | `fexcept_coarray.fpp` |
 | Module | `fexcept` | `fexcept_mpi` | `FEXCEPT_OPTMPI_MODULE` | `fexcept_coarray` |
-| Upstream frame (formal argument) | `class(exception_frame_t), intent(inout)` | `class(mpi_exception_frame_t), intent(inout)` | `class(optmpi_exception_frame_t), intent(inout)` | `class(caf_exception_frame_t), intent(inout)` |
-| Downstream frame type (import as) | `down_frame_t => FEXCEPT_FRAME_TYPE` | `mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE` | `optmpi_down_frame_t => FEXCEPT_OPTMPI_FRAME_TYPE` | `caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE` |
-| Initialize upstream frame | `FEXCEPT_INIT_FRAME(excf)` | `FEXCEPT_MPI_INIT_FRAME(excf, comm)` | `FEXCEPT_OPTMPI_INIT_FRAME(excf, comm)` | `FEXCEPT_CAF_INIT_FRAME(excf)` |
-| Raise | `FEXCEPT_RAISE_ERROR(excf, error)`, `FEXCEPT_RAISE_EXC(excf, exc)` | `FEXCEPT_CREATE_EXC(exc, error)`, then `FEXCEPT_MPI_SYNC_RAISE_EXC(excf, exc)` | `FEXCEPT_CREATE_EXC(exc, error)`, then `FEXCEPT_OPTMPI_SYNC_RAISE_EXC(excf, exc)` | `FEXCEPT_CREATE_EXC(exc, error)`, then `FEXCEPT_CAF_SYNC_RAISE_EXC(excf, exc)` |
-| Propagate | `FEXCEPT_PROPAGATE(excf_down, excf)` | `FEXCEPT_MPI_SYNC_PROPAGATE(excf_down, excf)` | `FEXCEPT_OPTMPI_SYNC_PROPAGATE(excf_down, excf)` | `FEXCEPT_CAF_SYNC_PROPAGATE(excf_down, excf)` |
-| Catch | `FEXCEPT_CATCH(excf_down, exc)` | `FEXCEPT_MPI_CATCH(excf_down, exc)` | `FEXCEPT_OPTMPI_CATCH(excf_down, exc)` | `FEXCEPT_CAF_CATCH(excf_down, exc)` |
-| From a serial downstream frame | | `FEXCEPT_MPI_SYNC_PROPAGATE_FROM_SERIAL` | `FEXCEPT_OPTMPI_SYNC_PROPAGATE_FROM_SERIAL` | `FEXCEPT_CAF_SYNC_PROPAGATE_FROM_SERIAL` |
-| To a serial upstream frame | | `FEXCEPT_MPI_PROPAGATE_TO_SERIAL` | `FEXCEPT_OPTMPI_PROPAGATE_TO_SERIAL` | `FEXCEPT_CAF_PROPAGATE_TO_SERIAL` |
+| Upstream frame (formal argument) | `class(exception_frame_t), intent(inout)` | `class(mpi_exception_frame_t), intent(inout)` | `class(optmpi_exception_frame_t), intent(inout)` | `class(coarray_exception_frame_t), intent(inout)` |
+| Downstream frame type (import as) | `down_frame_t => FEXCEPT_DOWN_FRAME_TYPE` | `mpi_down_frame_t => FEXCEPT_MPI_DOWN_FRAME_TYPE` | `optmpi_down_frame_t => FEXCEPT_OPTMPI_DOWN_FRAME_TYPE` | `coarray_down_frame_t => FEXCEPT_COARRAY_DOWN_FRAME_TYPE` |
+| Initialize upstream frame | `FEXCEPT_INIT_UP_FRAME(up_frame)` | `FEXCEPT_MPI_INIT_UP_FRAME(up_frame, comm)` | `FEXCEPT_OPTMPI_INIT_UP_FRAME(up_frame, comm)` | `FEXCEPT_COARRAY_INIT_UP_FRAME(up_frame)` |
+| Raise | `FEXCEPT_RAISE_ERROR(up_frame, error)`, `FEXCEPT_RAISE_EXCEPTION(up_frame, exc)` | `FEXCEPT_CREATE_EXCEPTION(exc, error)`, then `FEXCEPT_MPI_SYNC_RAISE_EXCEPTION(up_frame, exc)` | `FEXCEPT_CREATE_EXCEPTION(exc, error)`, then `FEXCEPT_OPTMPI_SYNC_RAISE_EXCEPTION(up_frame, exc)` | `FEXCEPT_CREATE_EXCEPTION(exc, error)`, then `FEXCEPT_COARRAY_SYNC_RAISE_EXCEPTION(up_frame, exc)` |
+| Propagate | `FEXCEPT_PROPAGATE(down_frame, up_frame)` | `FEXCEPT_MPI_SYNC_PROPAGATE(down_frame, up_frame)` | `FEXCEPT_OPTMPI_SYNC_PROPAGATE(down_frame, up_frame)` | `FEXCEPT_COARRAY_SYNC_PROPAGATE(down_frame, up_frame)` |
+| Catch | `FEXCEPT_CATCH(down_frame, exc)` | `FEXCEPT_MPI_CATCH(down_frame, exc)` | `FEXCEPT_OPTMPI_CATCH(down_frame, exc)` | `FEXCEPT_COARRAY_CATCH(down_frame, exc)` |
+| From a serial downstream frame | | `FEXCEPT_MPI_SYNC_PROPAGATE_FROM_SERIAL` | `FEXCEPT_OPTMPI_SYNC_PROPAGATE_FROM_SERIAL` | `FEXCEPT_COARRAY_SYNC_PROPAGATE_FROM_SERIAL` |
+| To a serial upstream frame | | `FEXCEPT_MPI_PROPAGATE_TO_SERIAL` | `FEXCEPT_OPTMPI_PROPAGATE_TO_SERIAL` | `FEXCEPT_COARRAY_PROPAGATE_TO_SERIAL` |
 
 The exceptions are stored in variables declared as `type(exception_t),
 allocatable :: exc`. Errors are extensions of `error_t` (`general_error_t`,
@@ -61,7 +61,7 @@ Additionally, for the MPI, optional MPI and coarray exceptions:
 8. Execute the `SYNC` macros on all ranks of the communicator (all images of
    the team) of the upstream frame.
 9. Do not return between creating a rank-local (image-local) exception and
-   passing it to the `SYNC_RAISE_EXC` macro.
+   passing it to the `SYNC_RAISE_EXCEPTION` macro.
 10. Use serial frames for routines which may be called on a subset of the
     ranks (images) only.
 

@@ -21,9 +21,9 @@ program example_optmpi_simple_fypp
 #:if FEXCEPT_OPTMPI_WITH_MPI
   use mpi_f08, only : MPI_Comm, MPI_Comm_rank, MPI_COMM_WORLD, MPI_Finalize, MPI_Init
 #:endif
-  use ${FEXCEPT_OPTMPI_MODULE}$, only : down_frame_t => ${FEXCEPT_FRAME_TYPE}$, exception_frame_t,&
-      & exception_t, general_error_t, optmpi_down_frame_t => ${FEXCEPT_OPTMPI_FRAME_TYPE}$,&
-      & optmpi_exception_frame_t
+  use ${FEXCEPT_OPTMPI_MODULE}$, only : down_frame_t => ${FEXCEPT_DOWN_FRAME_TYPE}$,&
+      & exception_frame_t, exception_t, general_error_t,&
+      & optmpi_down_frame_t => ${FEXCEPT_OPTMPI_DOWN_FRAME_TYPE}$, optmpi_exception_frame_t
   implicit none (type, external)
 
   !> Communicator wrapper, existing with and without MPI
@@ -49,11 +49,11 @@ program example_optmpi_simple_fypp
   ! finishes. This makes sure that you get an error (in DEBUG mode) if the frame was not checked for
   ! an exception. The error occurs independently of whether the frame actually contained
   ! an exception or not.
-  excf_guard: block
-    type(optmpi_down_frame_t) :: excf_down
-    call main(excf_down, comm)
-    @:FEXCEPT_OPTMPI_CATCH(excf_down, exc)
-  end block excf_guard
+  frame_guard: block
+    type(optmpi_down_frame_t) :: down_frame
+    call main(down_frame, comm)
+    @:FEXCEPT_OPTMPI_CATCH(down_frame, exc)
+  end block frame_guard
 
   if (allocated(exc)) then
     call write_rank_message(comm, "Exception occurred: ")
@@ -70,31 +70,31 @@ contains
 
 
   !> The main routine (collective, as it calls collective routines)
-  subroutine main(excf, comm)
+  subroutine main(up_frame, comm)
 
     !> Exception frame carrying the exception upstream (must be initialized here)
-    class(optmpi_exception_frame_t), intent(inout) :: excf
+    class(optmpi_exception_frame_t), intent(inout) :: up_frame
 
     !> Communicator wrapper
     type(comm_t), intent(in) :: comm
 
     ! Exception frames to be passed downstream to collective and to serial routines
-    type(optmpi_down_frame_t) :: excf_down
-    type(down_frame_t) :: excf_down_serial
+    type(optmpi_down_frame_t) :: down_frame
+    type(down_frame_t) :: serial_down_frame
 
     ! The upstream exception frame must be initialized as the first statement of the routine. The
     ! communicator is only used if MPI is enabled.
-    @:FEXCEPT_OPTMPI_INIT_FRAME(excf, comm%comm)
+    @:FEXCEPT_OPTMPI_INIT_UP_FRAME(up_frame, comm%comm)
 
     call write_rank_message(comm, "Calling a serial routine, which might raise an exception")
-    call serial_routine(excf_down_serial, raise=.false.)
+    call serial_routine(serial_down_frame, raise=.false.)
     ! Synchronizes the status of the serial frame over all ranks (if MPI is enabled)
-    @:FEXCEPT_OPTMPI_SYNC_PROPAGATE_FROM_SERIAL(excf_down_serial, excf)
+    @:FEXCEPT_OPTMPI_SYNC_PROPAGATE_FROM_SERIAL(serial_down_frame, up_frame)
 
     call write_rank_message(&
         & comm, "Calling a collective routine with the exception being raised on some ranks")
-    call collective_routine(excf_down, comm)
-    @:FEXCEPT_OPTMPI_SYNC_PROPAGATE(excf_down, excf)
+    call collective_routine(down_frame, comm)
+    @:FEXCEPT_OPTMPI_SYNC_PROPAGATE(down_frame, up_frame)
 
     call write_rank_message(&
         & comm, "You should not see this, as the raised exception has already been propagated")
@@ -104,28 +104,28 @@ contains
 
   !> A serial (rank-local) routine, which raises an exception on request. It keeps a serial frame,
   !! as it may be called on any subset of the ranks.
-  subroutine serial_routine(excf, raise)
+  subroutine serial_routine(up_frame, raise)
 
     !> Exception frame carrying the exception upstream (must be initialized here)
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
     !> Whether the routine should raise an exception
     logical, intent(in) :: raise
 
-    @:FEXCEPT_INIT_FRAME(excf)
+    @:FEXCEPT_INIT_UP_FRAME(up_frame)
 
     if (raise) then
-      @:FEXCEPT_RAISE_ERROR(excf, general_error_t(message="Exception raised in serial routine"))
+      @:FEXCEPT_RAISE_ERROR(up_frame, general_error_t(message="Exception raised in serial routine"))
     end if
 
   end subroutine serial_routine
 
 
   !> A collective routine, which raises an exception on the even ranks
-  subroutine collective_routine(excf, comm)
+  subroutine collective_routine(up_frame, comm)
 
     !> Exception frame carrying the exception upstream (must be initialized here)
-    class(optmpi_exception_frame_t), intent(inout) :: excf
+    class(optmpi_exception_frame_t), intent(inout) :: up_frame
 
     !> Communicator wrapper
     type(comm_t), intent(in) :: comm
@@ -133,20 +133,20 @@ contains
     ! Rank-local exception (unallocated if there is none)
     type(exception_t), allocatable :: exc
 
-    @:FEXCEPT_OPTMPI_INIT_FRAME(excf, comm%comm)
+    @:FEXCEPT_OPTMPI_INIT_UP_FRAME(up_frame, comm%comm)
 
     if (modulo(comm%rank, 2) == 0) then
       ! The exception is kept locally and synchronized at the next opportunity. Do not return before
       ! the synchronization, as the exception would be lost.
       call write_rank_message(comm, "Creating exception")
-      @:FEXCEPT_CREATE_EXC(exc, general_error_t(message="Exception raised for demonstration"))
+      @:FEXCEPT_CREATE_EXCEPTION(exc, general_error_t(message="Exception raised for demonstration"))
     else
       call write_rank_message(comm, "No error on this rank")
     end if
 
     ! This line is executed by all ranks: synchronize and raise if an error occurred (an exc
     ! instance was allocated) on any of them.
-    @:FEXCEPT_OPTMPI_SYNC_RAISE_EXC(excf, exc)
+    @:FEXCEPT_OPTMPI_SYNC_RAISE_EXCEPTION(up_frame, exc)
     call write_rank_message(comm, "After raising (only seen if no rank raised an error)")
 
   end subroutine collective_routine

@@ -31,7 +31,7 @@ module fexcept_mpi
   !! methods (and only those) start with sync_.
   !!
   !! This type carries out no checks. Code compiled in debug mode should declare its (downstream)
-  !! frames as checked_mpi_exception_frame_t instead (via FEXCEPT_MPI_FRAME_TYPE).
+  !! frames as checked_mpi_exception_frame_t instead (via FEXCEPT_MPI_DOWN_FRAME_TYPE).
   !!
   !! Consumers are supposed to interact with the frames via the macros only.
   !!
@@ -41,12 +41,12 @@ module fexcept_mpi
     type(MPI_Comm), private :: comm_ = MPI_COMM_NULL
 
     !> Underlying serial exception frame carrying the exception and the handling status
-    type(exception_frame_t), private :: excf_
+    type(exception_frame_t), private :: serial_frame_
 
   contains
     procedure :: has_exception => mpi_exception_frame_has_exception
     procedure :: init => mpi_exception_frame_init
-    procedure :: sync_raise_exc => mpi_exception_frame_sync_raise_exc
+    procedure :: sync_raise_exception => mpi_exception_frame_sync_raise_exception
     procedure :: sync_propagate => mpi_exception_frame_sync_propagate
     procedure :: catch => mpi_exception_frame_catch
     procedure :: propagate_to_serial => mpi_exception_frame_propagate_to_serial
@@ -62,12 +62,12 @@ module fexcept_mpi
   !!
   type, extends(mpi_exception_frame_t) :: checked_mpi_exception_frame_t
 
-    !> Location of the last initialization (FEXCEPT_MPI_INIT_FRAME in the called routine)
+    !> Location of the last initialization (FEXCEPT_MPI_INIT_UP_FRAME in the called routine)
     type(source_location_t), private :: init_location
 
   contains
     procedure :: init => checked_mpi_exception_frame_init
-    procedure :: sync_raise_exc => checked_mpi_exception_frame_sync_raise_exc
+    procedure :: sync_raise_exception => checked_mpi_exception_frame_sync_raise_exception
     procedure :: sync_propagate => checked_mpi_exception_frame_sync_propagate
     procedure :: catch => checked_mpi_exception_frame_catch
     procedure :: propagate_to_serial => checked_mpi_exception_frame_propagate_to_serial
@@ -95,7 +95,7 @@ module fexcept_mpi
 
     !> Initializes the (upstream) frame with its communicator (it then needs handling by the caller)
     !!
-    !! Should be invoked through the macro FEXCEPT_MPI_INIT_FRAME
+    !! Should be invoked through the macro FEXCEPT_MPI_INIT_UP_FRAME
     !!
     module subroutine mpi_exception_frame_init(this, comm, file, line)
 
@@ -118,9 +118,9 @@ module fexcept_mpi
     !!
     !! Collective operation over the communicator of the frame.
     !!
-    !! Should be invoked through the macro FEXCEPT_MPI_SYNC_RAISE_EXC
+    !! Should be invoked through the macro FEXCEPT_MPI_SYNC_RAISE_EXCEPTION
     !!
-    module subroutine mpi_exception_frame_sync_raise_exc(this, exc, file, line)
+    module subroutine mpi_exception_frame_sync_raise_exception(this, exc, file, line)
 
       !> Instance (upstream exception frame)
       class(mpi_exception_frame_t), intent(inout) :: this
@@ -134,7 +134,7 @@ module fexcept_mpi
       !> Line number to use for the placeholder exception on peer ranks
       integer, intent(in) :: line
 
-    end subroutine mpi_exception_frame_sync_raise_exc
+    end subroutine mpi_exception_frame_sync_raise_exception
 
 
     !> Propagates the exception status to the upstream frame (handling this frame)
@@ -217,10 +217,10 @@ module fexcept_mpi
     !!
     !! Should be invoked through the macro FEXCEPT_MPI_SYNC_PROPAGATE_FROM_SERIAL
     !!
-    module subroutine mpi_exception_frame_sync_propagate_from_serial(excf_down, this, file, line)
+    module subroutine mpi_exception_frame_sync_propagate_from_serial(down_frame, this, file, line)
 
       !> Downstream serial exception frame
-      class(exception_frame_t), intent(inout) :: excf_down
+      class(exception_frame_t), intent(inout) :: down_frame
 
       !> Instance (upstream exception frame)
       class(mpi_exception_frame_t), intent(inout) :: this
@@ -238,7 +238,7 @@ module fexcept_mpi
     !!
     !! Stops if a frame which still needs handling has been passed on (see the serial counterpart).
     !!
-    !! Should be invoked through the macro FEXCEPT_MPI_INIT_FRAME
+    !! Should be invoked through the macro FEXCEPT_MPI_INIT_UP_FRAME
     !!
     module subroutine checked_mpi_exception_frame_init(this, comm, file, line)
 
@@ -261,11 +261,12 @@ module fexcept_mpi
     !> Raises a rank-local exception after checking the frame
     !!
     !! If the rank-local exception already carries a location (re-raise or exception created via
-    !! FEXCEPT_CREATE_EXC), the location of the synchronization is recorded as a propagation step.
+    !! FEXCEPT_CREATE_EXCEPTION), the location of the synchronization is recorded as a propagation
+    !! step.
     !!
-    !! Should be invoked through the macro FEXCEPT_MPI_SYNC_RAISE_EXC
+    !! Should be invoked through the macro FEXCEPT_MPI_SYNC_RAISE_EXCEPTION
     !!
-    module subroutine checked_mpi_exception_frame_sync_raise_exc(this, exc, file, line)
+    module subroutine checked_mpi_exception_frame_sync_raise_exception(this, exc, file, line)
 
       !> Instance (upstream exception frame)
       class(checked_mpi_exception_frame_t), intent(inout) :: this
@@ -279,7 +280,7 @@ module fexcept_mpi
       !> Line number to use for the placeholder exception on peer ranks
       integer, intent(in) :: line
 
-    end subroutine checked_mpi_exception_frame_sync_raise_exc
+    end subroutine checked_mpi_exception_frame_sync_raise_exception
 
 
     !> Propagates the exception status after checking both frames

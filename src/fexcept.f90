@@ -130,12 +130,12 @@ module fexcept
 
   !> Exception frame carrying the exception status upstream (from a routine to its caller).
   !!
-  !! The frame does not need handling by default and can be passed directly to a downstream
-  !! routine. The receiving routine must initialize it via init() (FEXCEPT_INIT_FRAME) as its first
+  !! The frame does not need handling by default and can be passed directly to a downstream routine.
+  !! The receiving routine must initialize it via init() (FEXCEPT_INIT_UP_FRAME) as its first
   !! statement. From then on, the frame needs handling: the caller must catch or propagate it.
   !!
   !! This type carries out no checks. Code compiled in debug mode declares its (downstream) frames
-  !! as checked_exception_frame_t instead (via FEXCEPT_FRAME_TYPE). Responsibility for
+  !! as checked_exception_frame_t instead (via FEXCEPT_DOWN_FRAME_TYPE). Responsibility for
   !! handling a frame lies with the code declaring it, so a frame declared in production code never
   !! stops the program, even if it is passed to debug code.
   !!
@@ -154,7 +154,7 @@ module fexcept
     procedure :: needs_handling => exception_frame_needs_handling
     procedure :: init => exception_frame_init
     procedure :: raise_error => exception_frame_raise_error
-    procedure :: raise_exc => exception_frame_raise_exc
+    procedure :: raise_exception => exception_frame_raise_exception
     procedure :: propagate => exception_frame_propagate
     procedure :: catch => exception_frame_catch
     procedure :: record_propagation => exception_frame_record_propagation
@@ -169,12 +169,12 @@ module fexcept
   !!
   type, extends(exception_frame_t) :: checked_exception_frame_t
 
-    !> Location of the last initialization (FEXCEPT_INIT_FRAME in the called routine)
+    !> Location of the last initialization (FEXCEPT_INIT_UP_FRAME in the called routine)
     type(source_location_t), private :: init_location
 
   contains
     procedure :: init => checked_exception_frame_init
-    procedure :: raise_exc => checked_exception_frame_raise_exc
+    procedure :: raise_exception => checked_exception_frame_raise_exception
     procedure :: propagate => checked_exception_frame_propagate
     procedure :: catch => checked_exception_frame_catch
     final :: checked_exception_frame_final
@@ -285,7 +285,7 @@ module fexcept
 
     !> Initializes the upstream frame (which then needs handling by the caller)
     !!
-    !! Should be invoked through the macro FEXCEPT_INIT_FRAME
+    !! Should be invoked through the macro FEXCEPT_INIT_UP_FRAME
     !!
     module subroutine exception_frame_init(this, file, line)
 
@@ -326,9 +326,9 @@ module fexcept
     !!
     !! If the exception is not allocated, the exception status of the frame remains unchanged.
     !!
-    !! Should be invoked through the macro FEXCEPT_RAISE_EXC
+    !! Should be invoked through the macro FEXCEPT_RAISE_EXCEPTION
     !!
-    module subroutine exception_frame_raise_exc(this, exc, file, line)
+    module subroutine exception_frame_raise_exception(this, exc, file, line)
 
       !> Instance (upstream exception frame)
       class(exception_frame_t), intent(inout) :: this
@@ -342,7 +342,7 @@ module fexcept
       !> Line of the raise, used as location only if the exception does not carry one yet
       integer, intent(in) :: line
 
-    end subroutine exception_frame_raise_exc
+    end subroutine exception_frame_raise_exception
 
 
     !> Propagates the exception status to the upstream frame (handling this frame)
@@ -424,7 +424,7 @@ module fexcept
     !! was passed to a routine again after a previous call, or a routine passed its own upstream
     !! frame directly to another routine instead of using a local downstream frame.
     !!
-    !! Should be invoked through the macro FEXCEPT_INIT_FRAME
+    !! Should be invoked through the macro FEXCEPT_INIT_UP_FRAME
     !!
     module subroutine checked_exception_frame_init(this, file, line)
 
@@ -446,9 +446,9 @@ module fexcept
     !! the exception already carries a location (re-raise), the location of the raise is recorded as
     !! a propagation step.
     !!
-    !! Should be invoked through the macro FEXCEPT_RAISE_EXC
+    !! Should be invoked through the macro FEXCEPT_RAISE_EXCEPTION
     !!
-    module subroutine checked_exception_frame_raise_exc(this, exc, file, line)
+    module subroutine checked_exception_frame_raise_exception(this, exc, file, line)
 
       !> Instance (upstream exception frame)
       class(checked_exception_frame_t), intent(inout) :: this
@@ -462,7 +462,7 @@ module fexcept
       !> Line of the raise (location of the exception if it does not carry one yet)
       integer, intent(in) :: line
 
-    end subroutine checked_exception_frame_raise_exc
+    end subroutine checked_exception_frame_raise_exception
 
 
     !> Propagates the exception status after checking both frames

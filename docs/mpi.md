@@ -23,8 +23,8 @@ together, and no rank is left waiting in a collective operation.
 
 The checks work in the same way as for the [serial
 exceptions](serial.md#how-it-works). The downstream MPI frames are declared
-with the type `FEXCEPT_MPI_FRAME_TYPE` (imported as `mpi_down_frame_t`), which
-expands to `checked_mpi_exception_frame_t` in debug mode and to
+with the type `FEXCEPT_MPI_DOWN_FRAME_TYPE` (imported as `mpi_down_frame_t`),
+which expands to `checked_mpi_exception_frame_t` in debug mode and to
 `mpi_exception_frame_t` (without checks) in production mode. The upstream MPI
 frame is declared as `class(mpi_exception_frame_t), intent(inout)`. Debug and
 production code can be mixed as described for the [serial
@@ -44,16 +44,16 @@ crosses between serial and MPI frames (see
 Every macro with an MPI exception frame argument starts with `FEXCEPT_MPI_`.
 Macros and methods containing `SYNC` are **collective operations** and must be
 executed by all ranks of the communicator of the MPI exception frame. All other
-macros are rank-local. The macro `FEXCEPT_CREATE_EXC`, which takes no frame
-argument, is used in the same way as for serial exceptions.
+macros are rank-local. The macro `FEXCEPT_CREATE_EXCEPTION`, which takes no
+frame argument, is used in the same way as for serial exceptions.
 
-| Macro                                          | Purpose                                                               |
-|------------------------------------------------|-----------------------------------------------------------------------|
-| `FEXCEPT_MPI_FRAME_TYPE`                       | Type of the downstream MPI exception frames (import it as `mpi_down_frame_t`) |
-| `FEXCEPT_MPI_INIT_FRAME(excf, comm)`           | Initializes the upstream MPI exception frame with its communicator (first statement of the routine) |
-| `FEXCEPT_MPI_SYNC_RAISE_EXC(excf, exc)`        | Moves a rank-local exception (if allocated) into the upstream frame, synchronizes and returns if any rank had an exception (collective) |
-| `FEXCEPT_MPI_SYNC_PROPAGATE(excf_down, excf)`  | Passes a downstream exception frame upwards, marks it as handled and returns if it contained an exception (collective, but communicates only if the communicators differ) |
-| `FEXCEPT_MPI_CATCH(excf_down, exc)`            | Moves the exception (real one or placeholder) into an `exception_t, allocatable` variable for local handling and marks the frame as handled (rank-local) |
+| Macro                                              | Purpose                                                               |
+|----------------------------------------------------|-----------------------------------------------------------------------|
+| `FEXCEPT_MPI_DOWN_FRAME_TYPE`                      | Type of the downstream MPI exception frames (import it as `mpi_down_frame_t`) |
+| `FEXCEPT_MPI_INIT_UP_FRAME(up_frame, comm)`        | Initializes the upstream MPI exception frame with its communicator (first statement of the routine) |
+| `FEXCEPT_MPI_SYNC_RAISE_EXCEPTION(up_frame, exc)`  | Moves a rank-local exception (if allocated) into the upstream frame, synchronizes and returns if any rank had an exception (collective) |
+| `FEXCEPT_MPI_SYNC_PROPAGATE(down_frame, up_frame)` | Passes a downstream exception frame upwards, marks it as handled and returns if it contained an exception (collective, but communicates only if the communicators differ) |
+| `FEXCEPT_MPI_CATCH(down_frame, exc)`               | Moves the exception (real one or placeholder) into an `exception_t, allocatable` variable for local handling and marks the frame as handled (rank-local) |
 
 The following example raises an exception on some of the ranks, which is then
 passed through by another routine:
@@ -63,8 +63,8 @@ passed through by another routine:
 
 module my_mpi_routines
   use mpi_f08, only : MPI_Comm, MPI_Comm_rank
-  use fexcept_mpi, only : exception_t, general_error_t, mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE,&
-      & mpi_exception_frame_t
+  use fexcept_mpi, only : exception_t, general_error_t,&
+      & mpi_down_frame_t => FEXCEPT_MPI_DOWN_FRAME_TYPE, mpi_exception_frame_t
   implicit none (type, external)
 
   private
@@ -72,38 +72,38 @@ module my_mpi_routines
 
 contains
 
-  subroutine pass_through(excf, comm)
-    class(mpi_exception_frame_t), intent(inout) :: excf
+  subroutine pass_through(up_frame, comm)
+    class(mpi_exception_frame_t), intent(inout) :: up_frame
     type(MPI_Comm), intent(in) :: comm
 
-    type(mpi_down_frame_t) :: excf_down
+    type(mpi_down_frame_t) :: down_frame
 
-    FEXCEPT_MPI_INIT_FRAME(excf, comm)
+    FEXCEPT_MPI_INIT_UP_FRAME(up_frame, comm)
 
-    call raise_on_some_ranks(excf_down, comm)
-    FEXCEPT_MPI_SYNC_PROPAGATE(excf_down, excf)
+    call raise_on_some_ranks(down_frame, comm)
+    FEXCEPT_MPI_SYNC_PROPAGATE(down_frame, up_frame)
 
   end subroutine pass_through
 
 
-  subroutine raise_on_some_ranks(excf, comm)
-    class(mpi_exception_frame_t), intent(inout) :: excf
+  subroutine raise_on_some_ranks(up_frame, comm)
+    class(mpi_exception_frame_t), intent(inout) :: up_frame
     type(MPI_Comm), intent(in) :: comm
 
     ! Rank-local exception, unallocated if there is none
     type(exception_t), allocatable :: exc
     integer :: rank
 
-    FEXCEPT_MPI_INIT_FRAME(excf, comm)
+    FEXCEPT_MPI_INIT_UP_FRAME(up_frame, comm)
 
     call MPI_Comm_rank(comm, rank)
     if (rank == 0) then
       ! Executed on some ranks only: keep the exception, do not return here
-      FEXCEPT_CREATE_EXC(exc, general_error_t(message="Something went wrong on rank 0"))
+      FEXCEPT_CREATE_EXCEPTION(exc, general_error_t(message="Something went wrong on rank 0"))
     end if
 
     ! Executed on all ranks: synchronize and return if any rank had an exception
-    FEXCEPT_MPI_SYNC_RAISE_EXC(excf, exc)
+    FEXCEPT_MPI_SYNC_RAISE_EXCEPTION(up_frame, exc)
 
   end subroutine raise_on_some_ranks
 
@@ -122,7 +122,7 @@ to find out which rank has the most relevant information.
 program main
   use mpi_f08, only : MPI_2INTEGER, MPI_Allreduce, MPI_Comm_rank, MPI_COMM_WORLD, MPI_Finalize,&
       & MPI_IN_PLACE, MPI_Init, MPI_MAXLOC
-  use fexcept_mpi, only : error_t, exception_t, mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE,&
+  use fexcept_mpi, only : error_t, exception_t, mpi_down_frame_t => FEXCEPT_MPI_DOWN_FRAME_TYPE,&
       & peer_request_t, stop_request_t
   use my_mpi_routines, only : pass_through
   implicit none (type, external)
@@ -134,11 +134,11 @@ program main
   call MPI_Init()
   call MPI_Comm_rank(MPI_COMM_WORLD, myrank)
 
-  excf_guard: block
-    type(mpi_down_frame_t) :: excf_down
-    call pass_through(excf_down, MPI_COMM_WORLD)
-    FEXCEPT_MPI_CATCH(excf_down, exc)
-  end block excf_guard
+  frame_guard: block
+    type(mpi_down_frame_t) :: down_frame
+    call pass_through(down_frame, MPI_COMM_WORLD)
+    FEXCEPT_MPI_CATCH(down_frame, exc)
+  end block frame_guard
 
   ! Since all ranks of the communicator (MPI_COMM_WORLD) always agree on whether they have an
   ! exception or not (but not necessarily on the type of the actual exception), this branch is
@@ -208,10 +208,10 @@ macros mark the boundary.
 
 The following macros are available for the crossing:
 
-| Macro                                                                | Purpose |
-|----------------------------------------------------------------------|---------|
-| `FEXCEPT_MPI_SYNC_PROPAGATE_FROM_SERIAL(excf_down_serial, excf_mpi)` | Propagates the exception status of a serial frame to an MPI frame and synchronizes it among the ranks (e.g. after **all** ranks of a communicator called a serial routine passing back a serial exception frame) |
-| `FEXCEPT_MPI_PROPAGATE_TO_SERIAL(excf_down_mpi, excf_serial)`        | Propagates the exception status of an MPI frame to a serial frame (e.g. if serial code calls a routine expecting a serial frame, but the underlying routine uses MPI to carry out the actual task) |
+| Macro                                                                     | Purpose |
+|---------------------------------------------------------------------------|---------|
+| `FEXCEPT_MPI_SYNC_PROPAGATE_FROM_SERIAL(serial_down_frame, mpi_up_frame)` | Propagates the exception status of a serial frame to an MPI frame and synchronizes it among the ranks (e.g. after **all** ranks of a communicator called a serial routine passing back a serial exception frame) |
+| `FEXCEPT_MPI_PROPAGATE_TO_SERIAL(mpi_down_frame, serial_up_frame)`        | Propagates the exception status of an MPI frame to a serial frame (e.g. if serial code calls a routine expecting a serial frame, but the underlying routine uses MPI to carry out the actual task) |
 
 Typical use cases are:
 
@@ -220,27 +220,27 @@ Typical use cases are:
 status.
 
 ```fortran
-    type(down_frame_t) :: serial_excf_down
+    type(down_frame_t) :: serial_down_frame
     ...
-    call read_input(serial_excf_down, ...)
-    FEXCEPT_MPI_SYNC_PROPAGATE_FROM_SERIAL(serial_excf_down, excf)
+    call read_input(serial_down_frame, ...)
+    FEXCEPT_MPI_SYNC_PROPAGATE_FROM_SERIAL(serial_down_frame, up_frame)
 ```
 
 **Subset of ranks calling a serial routine.** If only a subset of the MPI ranks
-calls a serial routine, the method above does not work, as `serial_excf_down`
+calls a serial routine, the method above does not work, as `serial_down_frame`
 has not been initialized on the ranks not calling the serial routine. You should
 combine the serial `FEXCEPT_CATCH` with the MPI-parallel
-`FEXCEPT_MPI_SYNC_RAISE_EXC` to propagate the exception instead:
+`FEXCEPT_MPI_SYNC_RAISE_EXCEPTION` to propagate the exception instead:
 
 ```fortran
-    type(down_frame_t) :: serial_excf_down
+    type(down_frame_t) :: serial_down_frame
     type(exception_t), allocatable :: exc
     ...
     if (rank == 0) then
-      call write_input(serial_excf_down, ...)
-      FEXCEPT_CATCH(serial_excf_down, exc)
+      call write_input(serial_down_frame, ...)
+      FEXCEPT_CATCH(serial_down_frame, exc)
     end if
-    FEXCEPT_MPI_SYNC_RAISE_EXC(excf, exc)
+    FEXCEPT_MPI_SYNC_RAISE_EXCEPTION(up_frame, exc)
 ```
 
 **Serial routine calling an MPI routine.** This might be needed when a serial
@@ -249,14 +249,14 @@ interface cannot be changed, e.g. a callback of an external library (with an
 internally:
 
 ```fortran
-  subroutine callback(excf, ...)
-    class(exception_frame_t), intent(inout) :: excf
+  subroutine callback(up_frame, ...)
+    class(exception_frame_t), intent(inout) :: up_frame
 
-    type(mpi_down_frame_t) :: mpi_excf_down
+    type(mpi_down_frame_t) :: mpi_down_frame
 
-    FEXCEPT_INIT_FRAME(excf)
-    call parallel_calculation(mpi_excf_down, comm)
-    FEXCEPT_MPI_PROPAGATE_TO_SERIAL(mpi_excf_down, excf)
+    FEXCEPT_INIT_UP_FRAME(up_frame)
+    call parallel_calculation(mpi_down_frame, comm)
+    FEXCEPT_MPI_PROPAGATE_TO_SERIAL(mpi_down_frame, up_frame)
 
   end subroutine callback
 ```
@@ -268,25 +268,26 @@ All [rules of the serial exceptions](serial.md#rules-and-limitations) apply
 (with `mpi_down_frame_t` for the downstream MPI frames). Additionally:
 
 * **Execute the collective macros on all ranks.** The macros containing `SYNC`
-  (`FEXCEPT_MPI_SYNC_RAISE_EXC`, `FEXCEPT_MPI_SYNC_PROPAGATE` and
+  (`FEXCEPT_MPI_SYNC_RAISE_EXCEPTION`, `FEXCEPT_MPI_SYNC_PROPAGATE` and
   `FEXCEPT_MPI_SYNC_PROPAGATE_FROM_SERIAL`) must be reached by all ranks of the
   communicator of the upstream MPI exception frame, like any other collective
   MPI operation. Never place them in a branch which is only executed on some of the
   ranks.
 
 * **Do not return between creating a rank-local exception and synchronizing
-  it.** A rank-local exception which never reaches `FEXCEPT_MPI_SYNC_RAISE_EXC`
-  (e.g. due to an explicit `return` in a rank-local branch) is lost silently.
-  This cannot be detected by the library, neither in debug nor in production
-  mode.
+  it.** A rank-local exception which never reaches
+  `FEXCEPT_MPI_SYNC_RAISE_EXCEPTION` (e.g. due to an explicit `return` in a
+  rank-local branch) is lost silently. This cannot be detected by the library,
+  neither in debug nor in production mode.
 
 * **Declare the rank-local exception as `type(exception_t), allocatable`.**
-  Passing anything else to `FEXCEPT_MPI_SYNC_RAISE_EXC` is not possible.
-  The variable is unallocated after `FEXCEPT_MPI_SYNC_RAISE_EXC`, so it can be
-  reused for the next synchronization point. If `FEXCEPT_CREATE_EXC` is
-  executed several times before a synchronization point, the first exception
-  is kept and the later errors are discarded (in debug and production mode
-  alike), as the first error is usually the cause of the later ones.
+  Passing anything else to `FEXCEPT_MPI_SYNC_RAISE_EXCEPTION` is not possible.
+  The variable is unallocated after `FEXCEPT_MPI_SYNC_RAISE_EXCEPTION`, so it
+  can be reused for the next synchronization point. If
+  `FEXCEPT_CREATE_EXCEPTION` is executed several times before a synchronization
+  point, the first exception is kept and the later errors are discarded (in
+  debug and production mode alike), as the first error is usually the cause of
+  the later ones.
 
 * **Pass the same communicator on all ranks.** Whether
   `FEXCEPT_MPI_SYNC_PROPAGATE` communicates is decided by comparing the
@@ -296,6 +297,6 @@ All [rules of the serial exceptions](serial.md#rules-and-limitations) apply
   communicator and causes one (unnecessary, but harmless) synchronization.
 
 * **Production cost.** In addition to the cost of the serial exceptions, each
-  executed `FEXCEPT_MPI_SYNC_RAISE_EXC` and each propagation across a
+  executed `FEXCEPT_MPI_SYNC_RAISE_EXCEPTION` and each propagation across a
   communicator change costs one `MPI_Allreduce` of a single logical, whether an
   exception occurred or not.

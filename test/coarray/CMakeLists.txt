@@ -101,15 +101,15 @@ endif ()
 set(compile_fail_cases
   none
   raise_error_coarray
-  raise_exc_coarray
+  raise_exception_coarray
   propagate_serial
   sync_propagate_with_serial
   propagate_from_serial_with_coarray
   propagate_to_serial_with_coarray
   set_team
-  sync_raise_exc_with_frame
-  sync_raise_exc_with_error
-  sync_raise_exc_nonalloc
+  sync_raise_exception_with_frame
+  sync_raise_exception_with_error
+  sync_raise_exception_nonalloc
 )
 if (NOT FEXCEPT_TEST_RETURN_IN_TEAM)
   list(APPEND compile_fail_cases sync_in_change_team)

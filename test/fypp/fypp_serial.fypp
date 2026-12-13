@@ -13,7 +13,7 @@
 !! Negative cases (prefixed with "fail_") contain a misuse that must be detected in debug mode.
 !!
 module fypp_serial_cases
-  use fexcept, only : down_frame_t => ${FEXCEPT_FRAME_TYPE}$, exception_frame_t, exception_t,&
+  use fexcept, only : down_frame_t => ${FEXCEPT_DOWN_FRAME_TYPE}$, exception_frame_t, exception_t,&
       & general_error_t
   implicit none (type, external)
 
@@ -30,124 +30,124 @@ contains
 
 
   !> Runs a given test case
-  subroutine run_case(excf, case)
+  subroutine run_case(up_frame, case)
 
     !> Upstream exception frame
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
     !> Name of the test case to run
     character(*), intent(in) :: case
 
-    type(down_frame_t) :: excf_down
+    type(down_frame_t) :: down_frame
 
-    @:FEXCEPT_INIT_FRAME(excf)
+    @:FEXCEPT_INIT_UP_FRAME(up_frame)
     ! Propagation steps are appended by the test routines
     expected_trace = [integer ::]
 
     select case (case)
     case ("no_error")
-      call raise_error(excf_down, .false.)
+      call raise_error(down_frame, .false.)
     case ("raise_error")
-      call raise_error(excf_down, .true.)
+      call raise_error(down_frame, .true.)
     case ("create_and_raise")
-      call create_and_raise(excf_down)
+      call create_and_raise(down_frame)
     case ("rethrow")
-      call rethrow(excf_down)
+      call rethrow(down_frame)
     case ("fail_unhandled")
-      call unhandled(excf_down)
+      call unhandled(down_frame)
     case ("fail_missing_init")
-      call missing_init(excf_down)
+      call missing_init(down_frame)
     case default
       error stop "Unknown test case"
     end select
 
-    if (excf_down%has_exception()) expected_trace = [expected_trace, ${_LINE_ + 1}$]
-    @:FEXCEPT_PROPAGATE(excf_down, excf)
+    if (down_frame%has_exception()) expected_trace = [expected_trace, ${_LINE_ + 1}$]
+    @:FEXCEPT_PROPAGATE(down_frame, up_frame)
 
   end subroutine run_case
 
 
   !> Raises an error on request
-  subroutine raise_error(excf, raise)
+  subroutine raise_error(up_frame, raise)
 
     !> Upstream exception frame
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
     !> Whether the error should be raised
     logical, intent(in) :: raise
 
-    @:FEXCEPT_INIT_FRAME(excf)
+    @:FEXCEPT_INIT_UP_FRAME(up_frame)
     if (raise) then
       expected_line = ${_LINE_ + 1}$
-      @:FEXCEPT_RAISE_ERROR(excf, general_error_t(message="Raised error, (with comma)"))
+      @:FEXCEPT_RAISE_ERROR(up_frame, general_error_t(message="Raised error, (with comma)"))
     end if
 
   end subroutine raise_error
 
 
   !> Creates an exception and raises it later
-  subroutine create_and_raise(excf)
+  subroutine create_and_raise(up_frame)
 
     !> Upstream exception frame
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
     type(exception_t), allocatable :: exc
 
-    @:FEXCEPT_INIT_FRAME(excf)
+    @:FEXCEPT_INIT_UP_FRAME(up_frame)
     expected_line = ${_LINE_ + 1}$
-    @:FEXCEPT_CREATE_EXC(exc, general_error_t(message="Raised error, (with comma)"))
+    @:FEXCEPT_CREATE_EXCEPTION(exc, general_error_t(message="Raised error, (with comma)"))
     ! The second creation must not overwrite the first exception
-    @:FEXCEPT_CREATE_EXC(exc, general_error_t(message="Second error"))
+    @:FEXCEPT_CREATE_EXCEPTION(exc, general_error_t(message="Second error"))
     expected_trace = [expected_trace, ${_LINE_ + 1}$]
-    @:FEXCEPT_RAISE_EXC(excf, exc)
-    error stop "create_and_raise: Passed FEXCEPT_RAISE_EXC"
+    @:FEXCEPT_RAISE_EXCEPTION(up_frame, exc)
+    error stop "create_and_raise: Passed FEXCEPT_RAISE_EXCEPTION"
 
   end subroutine create_and_raise
 
 
   !> Catches the exception of a downstream routine and raises it again
-  subroutine rethrow(excf)
+  subroutine rethrow(up_frame)
 
     !> Upstream exception frame
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
-    type(down_frame_t) :: excf_down
+    type(down_frame_t) :: down_frame
     type(exception_t), allocatable :: exc
 
-    @:FEXCEPT_INIT_FRAME(excf)
-    call raise_error(excf_down, .true.)
-    @:FEXCEPT_CATCH(excf_down, exc)
+    @:FEXCEPT_INIT_UP_FRAME(up_frame)
+    call raise_error(down_frame, .true.)
+    @:FEXCEPT_CATCH(down_frame, exc)
     if (.not. allocated(exc)) error stop "rethrow: No exception caught"
     expected_trace = [expected_trace, ${_LINE_ + 1}$]
-    @:FEXCEPT_RAISE_EXC(excf, exc)
-    error stop "rethrow: Passed FEXCEPT_RAISE_EXC"
+    @:FEXCEPT_RAISE_EXCEPTION(up_frame, exc)
+    error stop "rethrow: Passed FEXCEPT_RAISE_EXCEPTION"
 
   end subroutine rethrow
 
 
   !> Misuse: downstream frame not handled
-  subroutine unhandled(excf)
+  subroutine unhandled(up_frame)
 
     !> Upstream exception frame
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
-    type(down_frame_t) :: excf_down
+    type(down_frame_t) :: down_frame
 
-    @:FEXCEPT_INIT_FRAME(excf)
-    call raise_error(excf_down, .false.)
-    ! Missing: handling of excf_down
+    @:FEXCEPT_INIT_UP_FRAME(up_frame)
+    call raise_error(down_frame, .false.)
+    ! Missing: handling of down_frame
 
   end subroutine unhandled
 
 
   !> Misuse: upstream frame not initialized
-  subroutine missing_init(excf)
+  subroutine missing_init(up_frame)
 
     !> Upstream exception frame (intentionally not initialized)
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
-    ! Missing: initialization of excf
-    @:FEXCEPT_RAISE_ERROR(excf, general_error_t(message="Raised error"))
+    ! Missing: initialization of up_frame
+    @:FEXCEPT_RAISE_ERROR(up_frame, general_error_t(message="Raised error"))
 
   end subroutine missing_init
 
@@ -156,7 +156,7 @@ end module fypp_serial_cases
 
 !> Runs the test case given as command line argument and checks the result
 program test_fypp_serial
-  use fexcept, only : down_frame_t => ${FEXCEPT_FRAME_TYPE}$, exception_t, propagation_info_t
+  use fexcept, only : down_frame_t => ${FEXCEPT_DOWN_FRAME_TYPE}$, exception_t, propagation_info_t
   use fypp_serial_cases, only : expected_line, expected_trace, run_case
   implicit none (type, external)
 
@@ -166,11 +166,11 @@ program test_fypp_serial
 
   call get_command_argument(1, case)
 
-  excf_guard: block
-    type(down_frame_t) :: excf_down
-    call run_case(excf_down, trim(case))
-    @:FEXCEPT_CATCH(excf_down, exc)
-  end block excf_guard
+  frame_guard: block
+    type(down_frame_t) :: down_frame
+    call run_case(down_frame, trim(case))
+    @:FEXCEPT_CATCH(down_frame, exc)
+  end block frame_guard
 
   if (allocated(exc)) then
     ok = expected_line /= 0

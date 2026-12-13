@@ -17,9 +17,9 @@
 !!
 module compile_fail
   use iso_fortran_env, only : team_type
-  use fexcept, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t
-  use fexcept_coarray, only : caf_down_frame_t => FEXCEPT_CAF_FRAME_TYPE, caf_exception_frame_t,&
-      & error_t, exception_t, general_error_t
+  use fexcept, only : down_frame_t => FEXCEPT_DOWN_FRAME_TYPE, exception_frame_t
+  use fexcept_coarray, only : coarray_down_frame_t => FEXCEPT_COARRAY_DOWN_FRAME_TYPE,&
+      & coarray_exception_frame_t, error_t, exception_t, general_error_t
   implicit none (type, external)
 
   private
@@ -29,74 +29,74 @@ contains
 
 
   !> Contains the (mis)use selected by the FAIL_* macro
-  subroutine misuse(excf)
+  subroutine misuse(up_frame)
 
     !> Upstream exception frame
-    class(caf_exception_frame_t), intent(inout) :: excf
+    class(coarray_exception_frame_t), intent(inout) :: up_frame
 
     type(exception_t), allocatable :: exc
-    type(down_frame_t) :: serial_excf_down
-    type(caf_down_frame_t) :: caf_excf_down
+    type(down_frame_t) :: serial_down_frame
+    type(coarray_down_frame_t) :: coarray_down_frame
 
-    FEXCEPT_CAF_INIT_FRAME(excf)
+    FEXCEPT_COARRAY_INIT_UP_FRAME(up_frame)
 
 #if defined(FAIL_NONE)
     ! Correct usage, must compile (guards against the other cases failing for unrelated reasons)
-    call serial_raise(serial_excf_down)
-    FEXCEPT_CATCH(serial_excf_down, exc)
-    FEXCEPT_CAF_SYNC_RAISE_EXC(excf, exc)
-    call serial_raise(serial_excf_down)
-    FEXCEPT_CAF_SYNC_PROPAGATE_FROM_SERIAL(serial_excf_down, excf)
+    call serial_raise(serial_down_frame)
+    FEXCEPT_CATCH(serial_down_frame, exc)
+    FEXCEPT_COARRAY_SYNC_RAISE_EXCEPTION(up_frame, exc)
+    call serial_raise(serial_down_frame)
+    FEXCEPT_COARRAY_SYNC_PROPAGATE_FROM_SERIAL(serial_down_frame, up_frame)
     block
       type(team_type) :: team
       form team (1, team)
       change team (team)
-        call caf_raise(caf_excf_down)
+        call coarray_raise(coarray_down_frame)
         ! Catching (no return) is allowed within CHANGE TEAM
-        FEXCEPT_CAF_CATCH(caf_excf_down, exc)
+        FEXCEPT_COARRAY_CATCH(coarray_down_frame, exc)
       end team
     end block
-    call caf_raise(caf_excf_down)
-    FEXCEPT_CAF_SYNC_PROPAGATE(caf_excf_down, excf)
-    FEXCEPT_CREATE_EXC(exc, general_error_t(message="Image-local exception"))
+    call coarray_raise(coarray_down_frame)
+    FEXCEPT_COARRAY_SYNC_PROPAGATE(coarray_down_frame, up_frame)
+    FEXCEPT_CREATE_EXCEPTION(exc, general_error_t(message="Image-local exception"))
 #elif defined(FAIL_RAISE_ERROR_COARRAY)
     ! Image-local raise into a coarray exception frame
-    FEXCEPT_RAISE_ERROR(excf, general_error_t(message="Image-local raise of coarray exception"))
-#elif defined(FAIL_RAISE_EXC_COARRAY)
+    FEXCEPT_RAISE_ERROR(up_frame, general_error_t(message="Image-local raise of coarray exception"))
+#elif defined(FAIL_RAISE_EXCEPTION_COARRAY)
     ! Image-local raise of an existing exception into a coarray exception frame
-    FEXCEPT_CREATE_EXC(exc, general_error_t(message="Image-local exception"))
-    FEXCEPT_RAISE_EXC(excf, exc)
+    FEXCEPT_CREATE_EXCEPTION(exc, general_error_t(message="Image-local exception"))
+    FEXCEPT_RAISE_EXCEPTION(up_frame, exc)
 #elif defined(FAIL_PROPAGATE_SERIAL)
     ! Image-local propagation of a serial frame into a coarray exception frame
-    FEXCEPT_PROPAGATE(serial_excf_down, excf)
+    FEXCEPT_PROPAGATE(serial_down_frame, up_frame)
 #elif defined(FAIL_SYNC_PROPAGATE_WITH_SERIAL)
-    ! A serial frame must be propagated via FEXCEPT_CAF_SYNC_PROPAGATE_FROM_SERIAL
-    FEXCEPT_CAF_SYNC_PROPAGATE(serial_excf_down, excf)
+    ! A serial frame must be propagated via FEXCEPT_COARRAY_SYNC_PROPAGATE_FROM_SERIAL
+    FEXCEPT_COARRAY_SYNC_PROPAGATE(serial_down_frame, up_frame)
 #elif defined(FAIL_PROPAGATE_FROM_SERIAL_WITH_COARRAY)
-    ! A coarray exception frame must be propagated via FEXCEPT_CAF_SYNC_PROPAGATE
-    call caf_raise(caf_excf_down)
-    FEXCEPT_CAF_SYNC_PROPAGATE_FROM_SERIAL(caf_excf_down, excf)
+    ! A coarray exception frame must be propagated via FEXCEPT_COARRAY_SYNC_PROPAGATE
+    call coarray_raise(coarray_down_frame)
+    FEXCEPT_COARRAY_SYNC_PROPAGATE_FROM_SERIAL(coarray_down_frame, up_frame)
 #elif defined(FAIL_PROPAGATE_TO_SERIAL_WITH_COARRAY)
     ! Image-local propagation between coarray exception frames
-    call caf_raise(caf_excf_down)
-    FEXCEPT_CAF_PROPAGATE_TO_SERIAL(caf_excf_down, excf)
+    call coarray_raise(coarray_down_frame)
+    FEXCEPT_COARRAY_PROPAGATE_TO_SERIAL(coarray_down_frame, up_frame)
 #elif defined(FAIL_SET_TEAM)
-    ! The team of a frame can only be set via FEXCEPT_CAF_INIT_FRAME
-    excf%num_images_ = 1
-#elif defined(FAIL_SYNC_RAISE_EXC_WITH_FRAME)
+    ! The team of a frame can only be set via FEXCEPT_COARRAY_INIT_UP_FRAME
+    up_frame%num_images_ = 1
+#elif defined(FAIL_SYNC_RAISE_EXCEPTION_WITH_FRAME)
     ! A serial frame must be caught into an exception first
-    FEXCEPT_CAF_SYNC_RAISE_EXC(excf, serial_excf_down)
-#elif defined(FAIL_SYNC_RAISE_EXC_WITH_ERROR)
-    ! An error must be turned into an exception (FEXCEPT_CREATE_EXC) first
+    FEXCEPT_COARRAY_SYNC_RAISE_EXCEPTION(up_frame, serial_down_frame)
+#elif defined(FAIL_SYNC_RAISE_EXCEPTION_WITH_ERROR)
+    ! An error must be turned into an exception (FEXCEPT_CREATE_EXCEPTION) first
     block
       class(error_t), allocatable :: error
-      FEXCEPT_CAF_SYNC_RAISE_EXC(excf, error)
+      FEXCEPT_COARRAY_SYNC_RAISE_EXCEPTION(up_frame, error)
     end block
-#elif defined(FAIL_SYNC_RAISE_EXC_NONALLOC)
+#elif defined(FAIL_SYNC_RAISE_EXCEPTION_NONALLOC)
     ! The exception variable must be declared as type(exception_t), allocatable
     block
       type(exception_t) :: nonalloc_exc
-      FEXCEPT_CAF_SYNC_RAISE_EXC(excf, nonalloc_exc)
+      FEXCEPT_COARRAY_SYNC_RAISE_EXCEPTION(up_frame, nonalloc_exc)
     end block
 #elif defined(FAIL_SYNC_IN_CHANGE_TEAM)
     ! Propagation within a CHANGE TEAM construct (RETURN is not allowed there). Only tested with
@@ -105,52 +105,52 @@ contains
       type(team_type) :: team
       form team (1, team)
       change team (team)
-        call caf_raise(caf_excf_down)
-        FEXCEPT_CAF_SYNC_PROPAGATE(caf_excf_down, excf)
+        call coarray_raise(coarray_down_frame)
+        FEXCEPT_COARRAY_SYNC_PROPAGATE(coarray_down_frame, up_frame)
       end team
     end block
 #else
 #error "No FAIL_* case defined"
 #endif
-    FEXCEPT_CAF_SYNC_RAISE_EXC(excf, exc)
+    FEXCEPT_COARRAY_SYNC_RAISE_EXCEPTION(up_frame, exc)
 
   end subroutine misuse
 
 
   !> Serial routine (not raising anything, only its interface matters)
-  subroutine serial_raise(excf)
+  subroutine serial_raise(up_frame)
 
     !> Upstream exception frame
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
-    FEXCEPT_INIT_FRAME(excf)
+    FEXCEPT_INIT_UP_FRAME(up_frame)
 
   end subroutine serial_raise
 
 
   !> Coarray-aware routine (not raising anything, only its interface matters)
-  subroutine caf_raise(excf)
+  subroutine coarray_raise(up_frame)
 
     !> Upstream exception frame
-    class(caf_exception_frame_t), intent(inout) :: excf
+    class(coarray_exception_frame_t), intent(inout) :: up_frame
 
-    FEXCEPT_CAF_INIT_FRAME(excf)
+    FEXCEPT_COARRAY_INIT_UP_FRAME(up_frame)
 
-  end subroutine caf_raise
+  end subroutine coarray_raise
 
 
-  !> Correct usage of FEXCEPT_CAF_PROPAGATE_TO_SERIAL in a serial routine
-  subroutine serial_calling_coarray(excf)
+  !> Correct usage of FEXCEPT_COARRAY_PROPAGATE_TO_SERIAL in a serial routine
+  subroutine serial_calling_coarray(up_frame)
 
     !> Upstream exception frame
-    class(exception_frame_t), intent(inout) :: excf
+    class(exception_frame_t), intent(inout) :: up_frame
 
-    type(caf_down_frame_t) :: caf_excf_down
+    type(coarray_down_frame_t) :: coarray_down_frame
 
-    FEXCEPT_INIT_FRAME(excf)
+    FEXCEPT_INIT_UP_FRAME(up_frame)
 
-    call caf_raise(caf_excf_down)
-    FEXCEPT_CAF_PROPAGATE_TO_SERIAL(caf_excf_down, excf)
+    call coarray_raise(coarray_down_frame)
+    FEXCEPT_COARRAY_PROPAGATE_TO_SERIAL(coarray_down_frame, up_frame)
 
   end subroutine serial_calling_coarray
 

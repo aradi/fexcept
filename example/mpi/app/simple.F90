@@ -13,7 +13,7 @@
 program example_mpi_simple
   use mpi_f08
   use fexcept_mpi, only : error_t, exception_t, general_error_t,&
-      & mpi_down_frame_t => FEXCEPT_MPI_FRAME_TYPE, mpi_exception_frame_t
+      & mpi_down_frame_t => FEXCEPT_MPI_DOWN_FRAME_TYPE, mpi_exception_frame_t
   implicit none (type, external)
 
   type(MPI_Comm) :: comm
@@ -26,11 +26,11 @@ program example_mpi_simple
   ! finishes. This makes sure that you get an error (in DEBUG mode) if the frame was not checked for
   ! an exception. The error occurs independently of whether the frame actually contained
   ! an exception or not.
-  excf_guard: block
-    type(mpi_down_frame_t) :: excf_down
-    call main(excf_down, comm)
-    FEXCEPT_MPI_CATCH(excf_down, exc)
-  end block excf_guard
+  frame_guard: block
+    type(mpi_down_frame_t) :: down_frame
+    call main(down_frame, comm)
+    FEXCEPT_MPI_CATCH(down_frame, exc)
+  end block frame_guard
 
   if (allocated(exc)) then
     call write_rank_message(comm, "Exception occurred: ")
@@ -45,29 +45,29 @@ contains
 
 
   !> The main routine
-  subroutine main(excf, comm)
+  subroutine main(up_frame, comm)
 
     !> Exception frame carrying the exception upstream (must be initialized here)
-    class(mpi_exception_frame_t), intent(inout) :: excf
+    class(mpi_exception_frame_t), intent(inout) :: up_frame
 
     !> MPI communicator
     type(mpi_comm), intent(in) :: comm
 
     ! Exception frame to be passed downstream (to the routines called from here)
-    type(mpi_down_frame_t) :: excf_down
+    type(mpi_down_frame_t) :: down_frame
 
     ! The upstream exception frame must be initialized as the first statement of the routine
-    FEXCEPT_MPI_INIT_FRAME(excf, comm)
+    FEXCEPT_MPI_INIT_UP_FRAME(up_frame, comm)
 
     call write_rank_message(&
         & comm, "Calling a routine which might raise an exception, but actually will not")
-    call routine_with_exception(excf_down, comm, raise=.false.)
-    FEXCEPT_MPI_SYNC_PROPAGATE(excf_down, excf)
+    call routine_with_exception(down_frame, comm, raise=.false.)
+    FEXCEPT_MPI_SYNC_PROPAGATE(down_frame, up_frame)
 
     call write_rank_message(&
         & comm, "Calling the same routine with the exception actually being raised on some ranks")
-    call routine_with_exception(excf_down, comm, raise=.true.)
-    FEXCEPT_MPI_SYNC_PROPAGATE(excf_down, excf)
+    call routine_with_exception(down_frame, comm, raise=.true.)
+    FEXCEPT_MPI_SYNC_PROPAGATE(down_frame, up_frame)
 
     call write_rank_message(&
         & comm, "You should not see this, as the raised exception has already been propagated")
@@ -76,10 +76,10 @@ contains
 
 
   !> A routine that raises an exception on request
-  subroutine routine_with_exception(excf, comm, raise)
+  subroutine routine_with_exception(up_frame, comm, raise)
 
     !> Exception frame carrying the exception upstream (must be initialized here)
-    class(mpi_exception_frame_t), intent(inout) :: excf
+    class(mpi_exception_frame_t), intent(inout) :: up_frame
 
     !> MPI communicator
     type(MPI_Comm), intent(in) :: comm
@@ -93,7 +93,7 @@ contains
     integer :: rank
     logical :: is_raising_rank
 
-    FEXCEPT_MPI_INIT_FRAME(excf, comm)
+    FEXCEPT_MPI_INIT_UP_FRAME(up_frame, comm)
 
     call MPI_Comm_rank(comm, rank)
     is_raising_rank = modulo(rank, 2) == 0
@@ -103,7 +103,7 @@ contains
       ! The exception is kept locally and synchronized at the next opportunity. Do not return before
       ! the synchronization, as the exception would be lost.
       call write_rank_message(comm, "Creating exception")
-      FEXCEPT_CREATE_EXC(exc, general_error_t(message="Exception raised for demonstration"))
+      FEXCEPT_CREATE_EXCEPTION(exc, general_error_t(message="Exception raised for demonstration"))
     else
       call write_rank_message(comm, "No error on this rank")
     end if
@@ -111,7 +111,7 @@ contains
     ! This line is executed by all ranks: synchronize and raise if an error occurred (an exc
     ! instance was allocated) on any of them.
     call write_rank_message(comm, "Before raising")
-    FEXCEPT_MPI_SYNC_RAISE_EXC(excf, exc)
+    FEXCEPT_MPI_SYNC_RAISE_EXCEPTION(up_frame, exc)
     call write_rank_message(comm, "After raising (only seen if no rank raised an error)")
 
   end subroutine routine_with_exception
