@@ -90,43 +90,32 @@ jobs:
       - name: Test
         run: ctest --test-dir _build --output-on-failure
 
-      # Tests of the Meson build (examples built in a Meson project using FExcept as subproject,
-      # obtained via a wrap file cloning the tested commit, as Meson projects using FExcept do)
+      # Tests of the Meson and fpm builds (the Meson and fpm projects of the examples, using the
+      # tested commit of FExcept as subproject or dependency, as projects using FExcept do)
       - name: Install Meson
         run: pip install meson
 
-      - name: Configure (Meson)
-        working-directory: test/integration/meson
+      - name: Test (Meson)
         env:
           FC: gfortran
-        run: |
-          mkdir -p subprojects
-          printf '[wrap-git]\ndirectory = fexcept\nurl = file://%s\nrevision = %s\n' \
-            "${GITHUB_WORKSPACE}" "$(git rev-parse HEAD)" > subprojects/fexcept.wrap
-          meson setup _build --wrap-mode forcefallback \
-            --buildtype=${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} \
-            -Dmpi=${{ matrix.mpi == 'none' && 'false' || 'true' }}
+          FEXCEPT_TEST_FROM_GIT: "1"
+        run: >
+          test/integration/meson/run_tests.sh
+          ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }}
+          ${{ matrix.mpi == 'none' && 'serial' || 'mpi' }}
 
-      - name: Build (Meson)
-        run: meson compile -C test/integration/meson/_build
-
-      - name: Test (Meson)
-        run: meson test -C test/integration/meson/_build --print-errorlogs
-
-      # Tests of the fpm build (examples built in fpm projects using FExcept as dependency, obtained
-      # via a git dependency on the tested commit, as fpm projects using FExcept do)
       - name: Install fpm
         uses: fortran-lang/setup-fpm@v12
         with:
           fpm-version: v0.14.0
 
       - name: Test (fpm)
-        run: |
-          dependency="git = \"file://${GITHUB_WORKSPACE}\", rev = \"$(git rev-parse HEAD)\""
-          sed -i.bak "s|path = \"../../../..\"|${dependency}|" test/integration/fpm/serial/fpm.toml test/integration/fpm/mpi/fpm.toml
-          test/integration/fpm/run_tests.sh \
-            ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} \
-            ${{ matrix.mpi == 'none' && 'serial' || 'mpi' }}
+        env:
+          FEXCEPT_TEST_FROM_GIT: "1"
+        run: >
+          test/integration/fpm/run_tests.sh
+          ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }}
+          ${{ matrix.mpi == 'none' && 'serial' || 'mpi' }}
 
   # Tests of the coarray exceptions with gfortran (GCC 16 or newer is needed for -fcoarray=shared,
   # therefore a Fedora container is used) and ifx (Intel oneAPI)
@@ -182,21 +171,18 @@ jobs:
         run: ctest --test-dir _build --output-on-failure
 
       - name: Test (Meson)
-        working-directory: test/integration/meson
-        run: |
-          mkdir -p subprojects
-          printf '[wrap-git]\ndirectory = fexcept\nurl = file://%s\nrevision = %s\n' \
-            "${GITHUB_WORKSPACE}" "$(git rev-parse HEAD)" > subprojects/fexcept.wrap
-          meson setup _build --wrap-mode forcefallback \
-            --buildtype=${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} -Dcoarray=true
-          meson compile -C _build
-          meson test -C _build --print-errorlogs
+        env:
+          FEXCEPT_TEST_FROM_GIT: "1"
+        run: >
+          test/integration/meson/run_tests.sh
+          ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} coarray
 
       - name: Test (fpm)
-        run: |
-          dependency="git = \"file://${GITHUB_WORKSPACE}\", rev = \"$(git rev-parse HEAD)\""
-          sed -i.bak "s|path = \"../../../..\"|${dependency}|" test/integration/fpm/coarray/fpm.toml
-          test/integration/fpm/run_tests.sh ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} coarray
+        env:
+          FEXCEPT_TEST_FROM_GIT: "1"
+        run: >
+          test/integration/fpm/run_tests.sh
+          ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} coarray
 
   coarray-ifx:
     name: Coarray tests (ifx, ${{ matrix.build-type }})
@@ -258,21 +244,18 @@ jobs:
         run: ctest --test-dir _build --output-on-failure
 
       - name: Test (Meson)
-        working-directory: test/integration/meson
-        run: |
-          mkdir -p subprojects
-          printf '[wrap-git]\ndirectory = fexcept\nurl = file://%s\nrevision = %s\n' \
-            "${GITHUB_WORKSPACE}" "$(git rev-parse HEAD)" > subprojects/fexcept.wrap
-          meson setup _build --wrap-mode forcefallback \
-            --buildtype=${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} -Dcoarray=true
-          meson compile -C _build
-          meson test -C _build --print-errorlogs
+        env:
+          FEXCEPT_TEST_FROM_GIT: "1"
+        run: >
+          test/integration/meson/run_tests.sh
+          ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} coarray
 
       - name: Test (fpm)
-        run: |
-          dependency="git = \"file://${GITHUB_WORKSPACE}\", rev = \"$(git rev-parse HEAD)\""
-          sed -i.bak "s|path = \"../../../..\"|${dependency}|" test/integration/fpm/coarray/fpm.toml
-          test/integration/fpm/run_tests.sh ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} coarray
+        env:
+          FEXCEPT_TEST_FROM_GIT: "1"
+        run: >
+          test/integration/fpm/run_tests.sh
+          ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} coarray
 
   reuse:
     name: REUSE compliance

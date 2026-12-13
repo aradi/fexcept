@@ -57,8 +57,22 @@ fexcept_lib = library(
   soversion: soversion,
   install: true,
 )
+# Stamp files depending on the libraries, passed as sources in the dependencies: the code of the
+# project using FExcept is then compiled only after the module files of FExcept had been created.
+# (Meson only knows the modules used by the project from scanning its sources, which fails for the
+# modules selected by preprocessor macros, e.g. FEXCEPT_OPTMPI_MODULE.)
+python = import('python').find_installation()
+stamp_command = [python, '-c', 'import sys; open(sys.argv[1], "w").close()', '@OUTPUT@']
+fexcept_stamp = custom_target(
+  'fexcept_modules',
+  output: 'fexcept_modules.stamp',
+  command: stamp_command,
+  depends: fexcept_lib,
+)
+
 fexcept_dep = declare_dependency(
   link_with: fexcept_lib,
+  sources: fexcept_stamp,
   include_directories: include_directories('include'),
   variables: {'includedir': includedir},
 )
@@ -89,8 +103,15 @@ if with_mpi
     soversion: soversion,
     install: true,
   )
+  fexcept_mpi_stamp = custom_target(
+    'fexcept_mpi_modules',
+    output: 'fexcept_mpi_modules.stamp',
+    command: stamp_command,
+    depends: fexcept_mpi_lib,
+  )
   fexcept_mpi_dep = declare_dependency(
     link_with: fexcept_mpi_lib,
+    sources: fexcept_mpi_stamp,
     dependencies: [fexcept_dep, mpi_dep],
     variables: {'includedir': includedir},
   )
@@ -109,8 +130,15 @@ if with_coarray
     soversion: soversion,
     install: true,
   )
+  fexcept_coarray_stamp = custom_target(
+    'fexcept_coarray_modules',
+    output: 'fexcept_coarray_modules.stamp',
+    command: stamp_command,
+    depends: fexcept_coarray_lib,
+  )
   fexcept_coarray_dep = declare_dependency(
     link_with: fexcept_coarray_lib,
+    sources: fexcept_coarray_stamp,
     dependencies: fexcept_dep,
     variables: {'includedir': includedir},
   )

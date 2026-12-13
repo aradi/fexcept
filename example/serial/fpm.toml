@@ -1,0 +1,21 @@
+# Licensed under the BSD Zero Clause License
+# May be freely copied, modified and used without attribution.
+# SPDX-FileCopyrightText: The FExcept authors
+# SPDX-License-Identifier: 0BSD
+
+# Example for an fpm project using the serial exceptions of FExcept
+#
+# Build and run it with "fpm run" (add --profile debug --flag "-DFEXCEPT_DEBUG=1" to enable the
+# FExcept debug checks).
+
+name = "fexcept_example_serial"
+
+[dependencies]
+fexcept = { git = "https://github.com/aradi/fexcept.git", branch = "main" }
+
+# The executables are listed explicitly, as fpm discovers the programs in app/ automatically only if
+# app/main.f90 exists
+[[executable]]
+name = "simple"
+source-dir = "app"
+main = "simple.F90"

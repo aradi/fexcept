@@ -1,0 +1,10 @@
+# Licensed under the BSD Zero Clause License
+# May be freely copied, modified and used without attribution.
+# SPDX-FileCopyrightText: The FExcept authors
+# SPDX-License-Identifier: 0BSD
+
+# Obtains FExcept as subproject (if no installed FExcept is found)
+[wrap-git]
+url = https://github.com/aradi/fexcept.git
+revision = main
+depth = 1

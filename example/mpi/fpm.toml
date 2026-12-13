@@ -1,0 +1,32 @@
+# Licensed under the BSD Zero Clause License
+# May be freely copied, modified and used without attribution.
+# SPDX-FileCopyrightText: The FExcept authors
+# SPDX-License-Identifier: 0BSD
+
+# Example for an fpm project using the MPI exceptions of FExcept
+#
+# Build and run it with 'fpm run --runner "mpiexec -n 4" <example>' (add --profile debug --flag
+# "-DFEXCEPT_DEBUG=1" to enable the FExcept debug checks).
+
+name = "fexcept_example_mpi"
+
+[dependencies]
+fexcept = { git = "https://github.com/aradi/fexcept.git", branch = "main", features = ["mpi"] }
+mpi = "*"
+
+# Required by the MPI metapackage of fpm
+[fortran]
+implicit-typing = true
+implicit-external = true
+
+# The executables are listed explicitly, as fpm discovers the programs in app/ automatically only if
+# app/main.f90 exists
+[[executable]]
+name = "simple"
+source-dir = "app"
+main = "simple.F90"
+
+[[executable]]
+name = "groups"
+source-dir = "app"
+main = "groups.F90"

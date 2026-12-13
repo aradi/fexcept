@@ -157,8 +157,8 @@ callback), converting the status of its optional MPI frames via
 `FEXCEPT_OPTMPI_PROPAGATE_TO_SERIAL`. Its documentation must then state that it
 is collective.
 
-See [example/optmpi/simple.F90](../example/optmpi/simple.F90) for a complete,
-runnable example, which calls a serial and a collective routine and can be
+See [example/optmpi/app/simple.F90](../example/optmpi/app/simple.F90)
+for a complete, runnable example, which calls a serial and a collective routine and can be
 compiled with and without MPI.
 
 
@@ -175,3 +175,11 @@ compiled with and without MPI.
 * **Fypp.** `fexcept_optmpi.fypp` provides the same macros and variables. The
   mode is selected via the Fypp variable `FEXCEPT_OPTMPI_WITH_MPI` (e.g. `fypp
   -DFEXCEPT_OPTMPI_WITH_MPI=1`).
+
+* **fpm** determines the module dependencies of the sources without expanding
+  macros, so it can not resolve `use FEXCEPT_OPTMPI_MODULE`. Name the module
+  explicitly in both branches of an `#if FEXCEPT_OPTMPI_WITH_MPI` construct
+  (`fexcept_optmpi_mpi` and `fexcept_optmpi_nompi`) instead, as
+  [example/optmpi/app/simple.F90](../example/optmpi/app/simple.F90) does. See
+  the README for the corresponding fpm manifest. CMake and Meson handle the
+  macro as module name.

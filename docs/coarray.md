@@ -245,8 +245,8 @@ contains
 end program main
 ```
 
-See [example/coarray/simple.F90](../example/coarray/simple.F90) for a complete,
-runnable example.
+See [example/coarray/app/simple.F90](../example/coarray/app/simple.F90)
+for a complete, runnable example.
 
 
 ## Teams
@@ -299,8 +299,8 @@ contain the same images, and the status is already consistent. Propagation
 through several levels of nested teams works in the same way, one level at a
 time.
 
-See [example/coarray/teams.F90](../example/coarray/teams.F90) for a complete,
-runnable example.
+See [example/coarray/app/teams.F90](../example/coarray/app/teams.F90)
+for a complete, runnable example.
 
 
 ## Crossing between serial and coarray frames

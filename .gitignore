@@ -11,5 +11,6 @@ _NOTES.md
 build
 _build
 
-# Subprojects of the Meson test (FExcept itself is linked or cloned in there)
-test/integration/meson/subprojects
+# Subprojects of the Meson examples (FExcept is cloned in there), except the wrap files
+example/*/subprojects/*
+!example/*/subprojects/*.wrap

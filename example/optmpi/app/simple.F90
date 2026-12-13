@@ -20,9 +20,18 @@ program example_optmpi_simple
 #if FEXCEPT_OPTMPI_WITH_MPI
   use mpi_f08, only : MPI_Comm, MPI_Comm_rank, MPI_COMM_WORLD, MPI_Finalize, MPI_Init
 #endif
-  use FEXCEPT_OPTMPI_MODULE, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t,&
+  ! The module is named explicitly in both branches, as fpm determines the module dependencies
+  ! without expanding macros. With CMake or Meson, a single statement using the macro
+  ! FEXCEPT_OPTMPI_MODULE as module name would suffice instead.
+#if FEXCEPT_OPTMPI_WITH_MPI
+  use fexcept_optmpi_mpi, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t,&
       & exception_t, general_error_t, optmpi_down_frame_t => FEXCEPT_OPTMPI_FRAME_TYPE,&
       & optmpi_exception_frame_t
+#else
+  use fexcept_optmpi_nompi, only : down_frame_t => FEXCEPT_FRAME_TYPE, exception_frame_t,&
+      & exception_t, general_error_t, optmpi_down_frame_t => FEXCEPT_OPTMPI_FRAME_TYPE,&
+      & optmpi_exception_frame_t
+#endif
   implicit none (type, external)
 
   !> Communicator wrapper, existing in both modes

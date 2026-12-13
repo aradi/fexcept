@@ -199,8 +199,9 @@ contains
 end program main
 ```
 
-See [example/mpi/simple.F90](../example/mpi/simple.F90) for a complete, runnable
-example. The example [example/mpi/groups.F90](../example/mpi/groups.F90)
+See [example/mpi/app/simple.F90](../example/mpi/app/simple.F90) for a complete,
+runnable example. The example
+[example/mpi/app/groups.F90](../example/mpi/app/groups.F90)
 demonstrates the propagation of an exception from a sub-communicator (process
 group) to the parent communicator.
 

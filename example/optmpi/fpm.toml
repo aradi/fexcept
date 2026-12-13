@@ -1,0 +1,47 @@
+# Licensed under the BSD Zero Clause License
+# May be freely copied, modified and used without attribution.
+# SPDX-FileCopyrightText: The FExcept authors
+# SPDX-License-Identifier: 0BSD
+
+# Example for an fpm project with optional MPI support using the optional MPI exceptions of FExcept
+#
+# The mode is selected via a profile, combining the build profile and the mode: build and run it
+# without MPI via "fpm run --profile debug-nompi" (or release-nompi) or with MPI via 'fpm run
+# --profile debug-mpi --runner "mpiexec -n 4"' (or release-mpi). Add --flag "-DFEXCEPT_DEBUG=1" to
+# enable the FExcept debug checks.
+
+name = "fexcept_example_optmpi"
+
+# The executables are listed explicitly, as fpm discovers the programs in app/ automatically only if
+# app/main.f90 exists
+[[executable]]
+name = "simple"
+source-dir = "app"
+main = "simple.F90"
+
+# FExcept is declared within the features of the modes only (once without and once with its mpi
+# feature), as fpm does not allow declaring a dependency both in [dependencies] and within a
+# feature. (A feature of the project can therefore not enable the mpi feature of a general FExcept
+# dependency.)
+[features.nompi]
+dependencies.fexcept = { git = "https://github.com/aradi/fexcept.git", branch = "main" }
+preprocess.cpp.macros = ["FEXCEPT_OPTMPI_WITH_MPI=0"]
+
+[features.mpi]
+dependencies.mpi = "*"
+preprocess.cpp.macros = ["FEXCEPT_OPTMPI_WITH_MPI=1"]
+# Required by the MPI metapackage of fpm
+fortran.implicit-typing = true
+fortran.implicit-external = true
+
+[features.mpi.dependencies.fexcept]
+git = "https://github.com/aradi/fexcept.git"
+branch = "main"
+features = ["mpi"]
+
+# Profiles selecting the mode (--profile and --features can not be combined)
+[profiles]
+debug-nompi = ["debug", "nompi"]
+release-nompi = ["release", "nompi"]
+debug-mpi = ["debug", "mpi"]
+release-mpi = ["release", "mpi"]

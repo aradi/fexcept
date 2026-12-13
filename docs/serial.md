@@ -169,8 +169,8 @@ program main
 end program main
 ```
 
-See [example/serial/simple.F90](../example/serial/simple.F90) for a complete,
-runnable example. Custom error types can be created by extending `error_t` and
+See [example/serial/app/simple.F90](../example/serial/app/simple.F90)
+for a complete, runnable example. Custom error types can be created by extending `error_t` and
 implementing the (pure) `as_string()` method.
 
 An already existing exception (`type(exception_t), allocatable`) can be raised
