@@ -251,7 +251,7 @@ include(FetchContent)
 FetchContent_Declare(
   FExcept
   GIT_REPOSITORY https://github.com/aradi/fexcept.git
-  GIT_TAG 0.1.0
+  GIT_TAG v0.0.0
 )
 set(FEXCEPT_WITH_MPI ON)  # only if the MPI exceptions are needed
 FetchContent_MakeAvailable(FExcept)
@@ -388,8 +388,8 @@ feature if you need the MPI exceptions:
 
 ```toml
 [dependencies]
-fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "0.1.0" }                     # serial
-fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "0.1.0", features = ["mpi"] } # with MPI
+fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "v0.0.0" }                     # serial
+fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "v0.0.0", features = ["mpi"] } # with MPI
 ```
 
 The dependency provides the module files and the directory of the include files,
@@ -402,7 +402,7 @@ exceptions need the MPI metapackage of fpm themselves:
 
 ```toml
 [dependencies]
-fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "0.1.0", features = ["mpi"] }
+fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "v0.0.0", features = ["mpi"] }
 mpi = "*"
 ```
 
@@ -413,7 +413,7 @@ a feature included in the profiles:
 
 ```toml
 [dependencies]
-fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "0.1.0", features = ["coarray"] }
+fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "v0.0.0", features = ["coarray"] }
 
 [features]
 coarray.gfortran.flags = "-fcoarray=shared"
@@ -451,11 +451,11 @@ for fpm:
 
   ```toml
   [features.nompi]
-  dependencies.fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "0.1.0" }
+  dependencies.fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "v0.0.0" }
   preprocess.cpp.macros = ["FEXCEPT_OPTMPI_WITH_MPI=0"]
 
   [features.mpi]
-  dependencies.fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "0.1.0", features = ["mpi"] }
+  dependencies.fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "v0.0.0", features = ["mpi"] }
   dependencies.mpi = "*"
   preprocess.cpp.macros = ["FEXCEPT_OPTMPI_WITH_MPI=1"]
   fortran.implicit-typing = true      # required by the MPI metapackage

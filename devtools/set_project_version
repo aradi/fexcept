@@ -3,100 +3,167 @@
 # SPDX-FileCopyrightText: The FExcept authors
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 
-"""Sets the version of FExcept in the VERSION file and in all files referring to it.
+"""Sets the version of FExcept in all files referring to it.
 
-The build systems read the version from VERSION. The examples and the README refer to the release
-by its git tag, which is the version number itself. All files are checked before any of them is
-changed: if an expected version reference is missing, nothing is changed.
+There are two kinds of version references. Release references (README, examples) refer to the latest
+release (usually by its git tag). Development references (the VERSION file read by the build
+systems) contain the version of the current code, which might be a number representing a development
+version (e.g. 0.1.90 to represent the development stage between 0.1.0 and 0.2.0).
 """
 
 import argparse
 import re
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
-ROOT = Path(__file__).resolve().parent.parent
+# Version references: glob patterns of the files -> regular expressions of the references in them
+References = dict[str, list[str]]
 
-VERSION_FILE = ROOT / "VERSION"
+# Positions (start, end) of version numbers in a text
+Positions = set[tuple[int, int]]
 
-VERSION_PATTERN = r"\d+\.\d+\.\d+"
+ROOT: Path = Path(__file__).resolve().parent.parent
 
-# Files referring to the version (glob patterns relative to ROOT) and the patterns of the
-# references. Each pattern must contain the version as group "version", and each file must contain
-# at least one reference to the current version.
-REFERENCES = [
-    ("README.md", [r'tag = "(?P<version>[^"]*)"', r"GIT_TAG (?P<version>\S+)"]),
-    ("example/*/fpm.toml", [r'tag = "(?P<version>[^"]*)"']),
-    ("example/*/subprojects/fexcept.wrap", [r"revision = (?P<version>\S+)"]),
-]
+# Version number (major.minor.patch)
+VERSION_REGEX: str = r"\d+\.\d+\.\d+"
+
+# Release references: glob patterns of the files (relative to ROOT) and the regular expressions of
+# the references in them, with {version} standing for the version number
+RELEASE_REFERENCES: References = {
+    "README.md": [r'tag = "v{version}"', r"GIT_TAG v{version}"],
+    "example/*/fpm.toml": [r'tag = "v{version}"'],
+    "example/*/subprojects/fexcept.wrap": [r"revision = v{version}"],
+}
+
+# Development references (in the same form as the release references)
+DEVELOPMENT_REFERENCES: References = {
+    "VERSION": [r"^{version}$"],
+}
 
 
-def main():
+class FoundReferences(NamedTuple):
+    """References found in the files."""
+
+    # The version all references refer to (warranted to be the same in all files listed in files)
+    version: str
+
+    # The files with references: path -> (file content, positions of the version numbers in it)
+    files: dict[Path, tuple[str, Positions]]
+
+
+def main() -> None:
     args = parse_arguments()
-    new_version = args.new_version
-    old_version = VERSION_FILE.read_text().strip()
-    if not re.fullmatch(VERSION_PATTERN, old_version):
-        sys.exit(f"Invalid current version '{old_version}' in {VERSION_FILE}")
+    release = find_references(RELEASE_REFERENCES)
+    dev = find_references(DEVELOPMENT_REFERENCES)
+    if not args.force:
+        if as_tuple(dev.version) < as_tuple(release.version):
+            msg = (
+                "Inconsistent versioning found in the files: "
+                f"Development version {dev.version} is older than the release {release.version}"
+            )
+            sys.exit(msg)
+        if as_tuple(args.new_version) <= as_tuple(release.version):
+            sys.exit(
+                f"New version {args.new_version} must be newer than the release {release.version} "
+                "(use --force to override)"
+            )
+    if args.dev:
+        refs_to_change = [dev]
+        new_release_version = release.version
+    else:
+        refs_to_change = [release, dev]
+        new_release_version = args.new_version
+    print("Updating references:")
+    for ref in refs_to_change:
+        replace_version(ref, args.new_version)
+    print(f"Development version: {dev.version} -> {args.new_version}")
+    print(f"Release version:     {release.version} -> {new_release_version}")
 
-    new_texts = {VERSION_FILE: new_version + "\n"}
-    for file_pattern, regexes in REFERENCES:
-        paths = sorted(ROOT.glob(file_pattern))
-        if not paths:
-            sys.exit(f"No files found matching '{file_pattern}'")
-        for path in paths:
-            new_texts[path] = replace_version(path, regexes, old_version, new_version)
 
-    for path, text in new_texts.items():
-        path.write_text(text)
-        print(f"Updated {path.relative_to(ROOT)}")
-    print(f"Version changed from {old_version} to {new_version}")
-
-
-def parse_arguments():
+def parse_arguments() -> argparse.Namespace:
     """Returns the parsed command line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--dev",
+        action="store_true",
+        help="set the development version only (e.g. 0.1.90 after the release 0.1.0)",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="skip the version order checks (e.g. to set a version older than the release)",
+    )
+    parser.add_argument(
         "new_version",
-        type=version_number_arg,
-        help="new version number (MAJOR.MINOR.PATCH, e.g. 0.2.0)",
+        type=version_arg,
+        help="new version number (MAJOR.MINOR.PATCH)",
     )
     return parser.parse_args()
 
 
-def version_number_arg(arg):
+def version_arg(arg: str) -> str:
     """Checks whether a command line argument is a valid version number."""
-    if not re.fullmatch(VERSION_PATTERN, arg):
+    if not re.fullmatch(VERSION_REGEX, arg):
         raise argparse.ArgumentTypeError(
             f"invalid version number '{arg}' (expected MAJOR.MINOR.PATCH)"
         )
     return arg
 
 
-def replace_version(path, regexes, old_version, new_version):
-    """Returns the content of a file with the version references replaced by the new version."""
-    text = path.read_text()
-    nfound = 0
-    for regex in regexes:
-        for match in re.finditer(regex, text):
-            if match["version"] != old_version:
-                lineno = text.count("\n", 0, match.start()) + 1
-                line = text.splitlines()[lineno - 1]
-                sys.exit(
-                    f"{path.relative_to(ROOT)}:{lineno}: found version '{match['version']}' "
-                    f"instead of '{old_version}' in line\n  {line.strip()}"
-                )
-        text, nreplaced = re.subn(regex, lambda match: with_new_version(match, new_version), text)
-        nfound += nreplaced
-    if nfound == 0:
-        sys.exit(f"{path.relative_to(ROOT)}: no reference to the version found")
-    return text
+def as_tuple(version: str) -> tuple[int, int, int]:
+    """Returns a version number as a tuple of integers (for comparisons)."""
+    major, minor, patch = version.split(".")
+    return int(major), int(minor), int(patch)
 
 
-def with_new_version(match, new_version):
-    """Returns the matched text with the version group replaced by the new version."""
-    start = match.start("version") - match.start()
-    end = match.end("version") - match.start()
-    return match[0][:start] + new_version + match[0][end:]
+def find_references(references: References) -> FoundReferences:
+    """Returns the references of one kind, after checking that all of them refer to one version."""
+    if not references:
+        sys.exit("No version references defined")
+    versions: set[str] = set()
+    files: dict[Path, tuple[str, Positions]] = {}
+    for file_glob, patterns in references.items():
+        paths = sorted(ROOT.glob(file_glob))
+        if not paths:
+            sys.exit(f"No files found matching '{file_glob}'")
+        regexes = [
+            re.compile(pattern.replace("{version}", f"(?P<version>{VERSION_REGEX})"), re.MULTILINE)
+            for pattern in patterns
+        ]
+        for path in paths:
+            text = path.read_text()
+            matches = [match for regex in regexes for match in regex.finditer(text)]
+            if not matches:
+                sys.exit(f"{path.relative_to(ROOT)}: no version reference found")
+            for match in matches:
+                version = match["version"]
+                if versions and version not in versions:
+                    sys.exit(
+                        f"{path.relative_to(ROOT)}:{line_number(text, match.start())}: "
+                        f"found version {version} instead of {next(iter(versions))}"
+                    )
+                versions.add(version)
+            # A set, so that each position occurs only once, even if several patterns match the same
+            # version number (replacing it more than once would corrupt the text)
+            files[path] = (text, {match.span("version") for match in matches})
+    return FoundReferences(versions.pop(), files)
+
+
+def line_number(text: str, pos: int) -> int:
+    """Returns the number of the line containing a given position of a text."""
+    return text.count("\n", 0, pos) + 1
+
+
+def replace_version(found: FoundReferences, new_version: str) -> None:
+    """Sets the version in all found references of one kind."""
+    for path, (text, spans) in found.files.items():
+        # Replacing from the end keeps the positions of the preceding version numbers valid
+        for start, end in sorted(spans, reverse=True):
+            text = text[:start] + new_version + text[end:]
+        path.write_text(text)
+        nrefs = len(spans)
+        print(f"  {path.relative_to(ROOT)} : {nrefs}")
 
 
 if __name__ == "__main__":
