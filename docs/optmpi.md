@@ -29,9 +29,12 @@ The frames are provided by two modules, which export the same names:
   exception frames but without storing a communicator. They carry out the same
   checks, but do not communicate.
 
-As the optional MPI frames are never serial frames, misuses (e.g. raising an
-error rank-locally via `FEXCEPT_RAISE_ERROR` or passing an optional MPI frame to
-a serial routine) are rejected by the compiler with and without MPI.
+As the optional MPI frames are never serial frames, raising an error
+rank-locally via `FEXCEPT_RAISE_ERROR` or passing an optional MPI frame to a
+serial routine is rejected by the compiler with and without MPI. Other misuses
+may only be rejected in the MPI build (e.g. initializing an optional MPI frame
+via `FEXCEPT_INIT_UP_FRAME`), which is one more reason to build the code with
+and without MPI.
 
 Code compiled with MPI enabled should be linked against `fexcept_mpi`, code
 compiled with MPI disabled against `fexcept`.
@@ -149,14 +152,10 @@ whether its source is identical with and without MPI:
 | Collective                                            | `optmpi_exception_frame_t`  | `FEXCEPT_OPTMPI_*` |
 | Only existing in the MPI build                        | `mpi_exception_frame_t`     | `FEXCEPT_MPI_*`    |
 
-* **Serial routines keep serial frames.** An optional MPI frame would make them
-  collective (deadlock if called on some ranks only), would need a communicator
-  argument and would add unnecessary communication.
-
-* **Collective routines use optional MPI frames**, also if their source contains
-  no preprocessor branches (e.g. because they only call other collective
-  routines). The frame type in the interface documents that they must be called
-  on all ranks.
+* **Rank-local and collective routines** are distinguished as for the [MPI
+  exceptions](mpi.md#choosing-the-frame-type). Collective routines use optional
+  MPI frames also if their source contains no preprocessor branches (e.g.
+  because they only call other collective routines).
 
 * **MPI-only code** uses `fexcept_mpi` and `fexcept_mpi.fpp` directly. As
   `optmpi_exception_frame_t` and `mpi_exception_frame_t` are the same type if
@@ -172,8 +171,8 @@ callback), converting the status of its optional MPI frames via
 is collective.
 
 See [example/optmpi/app/simple.F90](../example/optmpi/app/simple.F90)
-for a complete, runnable example, which calls a serial and a collective routine and can be
-compiled with and without MPI.
+for a complete, runnable example, which calls a serial and a collective routine
+and can be compiled with and without MPI.
 
 
 ## Rules and limitations
@@ -190,10 +189,8 @@ compiled with and without MPI.
   Whether MPI is used is selected via the Fypp variable
   `FEXCEPT_OPTMPI_WITH_MPI` (e.g. `fypp -DFEXCEPT_OPTMPI_WITH_MPI=1`).
 
-* **fpm** determines the module dependencies of the sources without expanding
-  macros, so it can not resolve `use FEXCEPT_OPTMPI_MODULE`. Name the module
-  explicitly in both branches of an `#if FEXCEPT_OPTMPI_WITH_MPI` construct
-  (`fexcept_optmpi_mpi` and `fexcept_optmpi_nompi`) instead, as
-  [example/optmpi/app/simple.F90](../example/optmpi/app/simple.F90) does. See
-  the README for the corresponding fpm manifest. CMake and Meson handle the
-  macro as module name.
+* **fpm** can not resolve `use FEXCEPT_OPTMPI_MODULE`, as it does not expand
+  macros when determining module dependencies. Use the `#if` form shown in
+  [Usage](#usage) instead (see the
+  [README](../README.md#using-fexcept-in-an-fpm-project) for the fpm manifest).
+  CMake and Meson handle the macro as module name.

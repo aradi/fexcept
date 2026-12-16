@@ -117,6 +117,82 @@ jobs:
           ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }}
           ${{ matrix.mpi == 'none' && 'serial' || 'mpi' }}
 
+  # Tests of the MPI exceptions with ifx and Intel MPI (Intel oneAPI)
+  mpi-ifx:
+    name: MPI tests (ifx, Intel MPI, ${{ matrix.build-type }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        build-type: [Debug, Release]
+
+    env:
+      FC: ifx
+      FPM_FC: ifx
+      # Shared memory communication only (all ranks run on the same node)
+      I_MPI_FABRICS: shm
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install compiler, MPI and build tools
+        run: |
+          keyring=/usr/share/keyrings/oneapi-archive-keyring.gpg
+          wget -qO- https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB \
+            | gpg --dearmor | sudo tee "${keyring}" > /dev/null
+          echo "deb [signed-by=${keyring}] https://apt.repos.intel.com/oneapi all main" \
+            | sudo tee /etc/apt/sources.list.d/oneAPI.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build \
+            intel-oneapi-compiler-fortran intel-oneapi-mpi intel-oneapi-mpi-devel
+          # Make the oneAPI environment available in the following steps
+          source /opt/intel/oneapi/setvars.sh
+          printenv >> "$GITHUB_ENV"
+          ifx --version
+          mpiifx --version
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+
+      - name: Install Python tools
+        run: pip install "fypp>=3.3" meson
+
+      - name: Install fpm
+        uses: fortran-lang/setup-fpm@v12
+        with:
+          fpm-version: v0.14.0
+
+      - name: Configure
+        run: >
+          cmake -B _build -G Ninja
+          -DCMAKE_BUILD_TYPE=${{ matrix.build-type }}
+          -DCMAKE_Fortran_COMPILER=ifx
+          -DFEXCEPT_WITH_MPI=ON
+
+      - name: Build
+        run: cmake --build _build
+
+      - name: Test
+        run: ctest --test-dir _build --output-on-failure
+
+      - name: Test (Meson)
+        env:
+          FEXCEPT_TEST_FROM_GIT: "1"
+        run: >
+          test/integration/meson/run_tests.sh
+          ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} mpi
+
+      - name: Test (fpm)
+        env:
+          FEXCEPT_TEST_FROM_GIT: "1"
+        run: >
+          test/integration/fpm/run_tests.sh
+          ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} mpi
+
   # Tests of the coarray exceptions with gfortran (GCC 16 or newer is needed for -fcoarray=shared,
   # therefore a Fedora container is used) and ifx (Intel oneAPI)
   coarray-gfortran:

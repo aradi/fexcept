@@ -101,10 +101,9 @@ The coarray flags must always be set explicitly, unless your compiler needs
 none: no defaults are chosen, so that the coarray runtime is always selected
 deliberately. Use e.g. `-coarray=shared` for the Intel compiler (ifx) and
 `-coarray` for NAG. The configuration checks whether a program using coarray
-teams can be built with the coarray flags. As **all code using a coarray enabled
-FExcept must be compiled and linked with the same coarray flags** (see [Coarray
-exceptions](coarray.md#building-code-using-coarray-exceptions)), use separate
-FExcept installations for coarray and non-coarray projects.
+teams can be built with the coarray flags. All code using a coarray enabled
+FExcept must be compiled and linked with the same coarray flags (see [Coarray
+exceptions](coarray.md#building-code-using-coarray-exceptions)).
 
 
 ## Contents of the installation

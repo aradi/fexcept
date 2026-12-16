@@ -262,6 +262,26 @@ internally:
 ```
 
 
+## Choosing the frame type
+
+Choose the frame type of a routine according to whether the routine itself is
+collective, not according to which ranks happen to call it:
+
+* **Collective routines** (carrying out collective operations on a
+  communicator, directly or via the routines they call) receive an MPI frame
+  associated with that communicator. They must be called by all ranks of it,
+  which may be a subset of the ranks of the caller (e.g. a sub-communicator).
+  The frame type in the interface documents that they are collective.
+
+* **Rank-local routines** keep serial frames, even if all ranks call them. An
+  MPI frame would make them collective: they could no longer be called on some
+  of the ranks only (deadlock), they would need a communicator argument, and
+  they would synchronize unnecessarily.
+
+Use the [crossing macros](#crossing-between-serial-and-mpi-frames) where the
+frame type changes.
+
+
 ## Rules and limitations
 
 All [rules of the serial exceptions](serial.md#rules-and-limitations) apply
@@ -297,6 +317,7 @@ All [rules of the serial exceptions](serial.md#rules-and-limitations) apply
   communicator and causes one (unnecessary, but harmless) synchronization.
 
 * **Production cost.** In addition to the cost of the serial exceptions, each
-  executed `FEXCEPT_MPI_SYNC_RAISE_EXCEPTION` and each propagation across a
+  executed `FEXCEPT_MPI_SYNC_RAISE_EXCEPTION`, each
+  `FEXCEPT_MPI_SYNC_PROPAGATE_FROM_SERIAL` and each propagation across a
   communicator change costs one `MPI_Allreduce` of a single logical, whether an
   exception occurred or not.

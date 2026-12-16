@@ -164,10 +164,10 @@ contains
 end module my_coarray_routines
 ```
 
-At the top level, the exception is caught on all images. As for the MPI
-exceptions, different images might have different exceptions (most of them
-usually only a placeholder), so additional collective calls might be necessary
-to find out which image has the most relevant information:
+At the top level, the exception is caught on all images. Different images might
+have different exceptions (most of them usually only a placeholder), so
+additional collective calls might be necessary to find out which image has the
+most relevant information:
 
 ```fortran
 #include "fexcept_coarray.fpp"
@@ -281,7 +281,9 @@ All macros which may return (`FEXCEPT_COARRAY_SYNC_RAISE_EXCEPTION`,
 and `FEXCEPT_COARRAY_PROPAGATE_TO_SERIAL`) must therefore not be used within a
 `CHANGE TEAM` construct, as the Fortran standard does not allow returning from
 it. (Some compilers, e.g. gfortran, reject this at compile time; others, e.g.
-ifx, accept it, but the misuse is detected at run time in debug mode.)
+ifx, accept it. In debug mode, `FEXCEPT_COARRAY_SYNC_RAISE_EXCEPTION` and
+`FEXCEPT_COARRAY_SYNC_PROPAGATE` then detect the misuse at run time, the two
+crossing macros do not.)
 `FEXCEPT_COARRAY_CATCH` does not return and can be used within the construct, if
 the exception should be handled within the team (or re-raised via
 `FEXCEPT_COARRAY_SYNC_RAISE_EXCEPTION` after `END TEAM`).
@@ -359,8 +361,10 @@ All [rules of the serial exceptions](serial.md#rules-and-limitations) apply
 
 * **Do not use the returning macros within `CHANGE TEAM`.** Propagate frames
   passed to routines called within the construct after its `END TEAM`
-  statement (see [Teams](#teams)). In debug mode, synchronizing a frame while a
-  team other than its own is current stops the program.
+  statement (see [Teams](#teams)). In debug mode,
+  `FEXCEPT_COARRAY_SYNC_RAISE_EXCEPTION` and `FEXCEPT_COARRAY_SYNC_PROPAGATE`
+  stop the program if a team other than the one of the upstream frame is
+  current (the crossing macros do not check this).
 
 * **Initialize the frame at the start of the routine.** As the frame is
   associated with the team which is current at its initialization,
@@ -380,15 +384,14 @@ All [rules of the serial exceptions](serial.md#rules-and-limitations) apply
   synchronization point. If `FEXCEPT_CREATE_EXCEPTION` is executed several times
   before a synchronization point, the first exception is kept.
 
-* **Failed and stopped images are not handled.** The collective subroutines are
-  called without `stat=` argument, so a failed or stopped image in the team
-  should terminate the program with an error (see [Relation to the error
-  handling of the coarray runtime](#relation-to-the-error-handling-of-the-coarray-runtime)).
-  But note, that with some compilers remaining images might hang
-  at the next synchronization point instead. Therefore, do not use `STOP` or
-  `FAIL IMAGE` on single images while frames of their team are still active.
+* **Do not stop single images while frames of their team are active.** With
+  some compilers, the remaining images hang at the next synchronization point
+  after `STOP` or `FAIL IMAGE` on an image (see [Relation to the error handling
+  of the coarray
+  runtime](#relation-to-the-error-handling-of-the-coarray-runtime)).
 
 * **Production cost.** In addition to the cost of the serial exceptions, each
-  executed `FEXCEPT_COARRAY_SYNC_RAISE_EXCEPTION` and each propagation into a
+  executed `FEXCEPT_COARRAY_SYNC_RAISE_EXCEPTION`, each
+  `FEXCEPT_COARRAY_SYNC_PROPAGATE_FROM_SERIAL` and each propagation into a
   frame of a larger team costs one `co_max()` of a single integer, whether an
   exception occurred or not.

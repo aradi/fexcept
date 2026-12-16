@@ -62,8 +62,8 @@ Additionally, for the MPI, optional MPI and coarray exceptions:
    the team) of the upstream frame.
 9. Do not return between creating a rank-local (image-local) exception and
    passing it to the `SYNC_RAISE_EXCEPTION` macro.
-10. Use serial frames for routines which may be called on a subset of the
-    ranks (images) only.
+10. Use serial frames for rank-local (image-local) routines, even if all ranks
+    (images) call them, and MPI (coarray) frames only for collective routines.
 
 ([Details for MPI](mpi.md#rules-and-limitations), [details for optional
 MPI](optmpi.md#rules-and-limitations))

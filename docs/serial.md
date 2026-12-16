@@ -320,9 +320,12 @@ Raised error
 -> propagated at serial_cases.F90:98
 ```
 
-The propagation steps are recorded by the checked frames, so only code compiled
-in debug mode records them. In production mode, `as_string()` only returns the
-error and its origin.
+The propagation steps are recorded by the checked frames. A propagation is
+recorded if the code carrying it out was compiled in debug mode (its downstream
+frame is checked). A re-raise is recorded if the caller of the re-raising
+routine was compiled in debug mode (the upstream frame is checked). If all code
+is compiled in production mode, `as_string()` only returns the error and its
+origin.
 
 In debug mode, the error stops triggered by a misuse also report the location
 of the macro which detected it. If a frame is passed to a routine while it
@@ -332,114 +335,15 @@ routine) and the exception contained in the frame (if any) are reported as
 well:
 
 ```
-ERROR STOP Unhandled exception frame (neither caught nor propagated) went out of scope
+Unhandled exception frame (neither caught nor propagated) went out of scope
 initialized at serial_cases.F90:112
 contained exception: Raised error
 -> raised at serial_cases.F90:116
+ERROR STOP 1
 ```
 
-
-## Converting code using error arguments
-
-Code signaling errors via status arguments (e.g. `integer, intent(out) ::
-ierr`) can be converted routine by routine:
-
-```fortran
-  ! Before: error status returned via ierr
-  subroutine read_config(file_name, config, ierr)
-    character(*), intent(in) :: file_name
-    type(config_t), intent(out) :: config
-    integer, intent(out) :: ierr
-
-    integer :: unit
-
-    call open_file(file_name, unit, ierr)
-    if (ierr /= 0) return
-    call parse_config(unit, config, ierr)
-    if (ierr /= 0) return
-    if (config%nsteps < 1) then
-      ierr = 3
-      return
-    end if
-
-  end subroutine read_config
-```
-
-```fortran
-  ! After: errors raised as exceptions
-  subroutine read_config(up_frame, file_name, config)
-    class(exception_frame_t), intent(inout) :: up_frame
-    character(*), intent(in) :: file_name
-    type(config_t), intent(out) :: config
-
-    type(down_frame_t) :: down_frame
-    integer :: unit
-
-    FEXCEPT_INIT_UP_FRAME(up_frame)
-
-    call open_file(down_frame, file_name, unit)
-    FEXCEPT_PROPAGATE(down_frame, up_frame)
-    call parse_config(down_frame, unit, config)
-    FEXCEPT_PROPAGATE(down_frame, up_frame)
-    if (config%nsteps < 1) then
-      FEXCEPT_RAISE_ERROR(up_frame, general_error_t("Number of steps must be positive", code=3))
-    end if
-
-  end subroutine read_config
-```
-
-The conversion steps are:
-
-1. Replace the status argument by the upstream frame `class(exception_frame_t),
-   intent(inout) :: up_frame` (by convention the first argument) and add
-   `FEXCEPT_INIT_UP_FRAME(up_frame)` as the first executable statement.
-
-2. Replace setting the status and returning by `FEXCEPT_RAISE_ERROR`. Use
-   `general_error_t` (keeping the old status value as `code`, if needed) or a
-   dedicated error type (see [Error types](#error-types)).
-
-3. Declare one local downstream frame `type(down_frame_t) :: down_frame` and
-   pass it to every converted routine called. It can be reused for consecutive
-   calls. Replace the status checks after the calls (`if (ierr /= 0) return`)
-   by `FEXCEPT_PROPAGATE`.
-
-4. Where the caller handled the status (e.g. by checking for a specific value),
-   use `FEXCEPT_CATCH` and analyze the caught exception instead (see [Analyzing
-   exception types](#analyzing-exception-types)).
-
-5. Calls of external routines returning a status (e.g. `iostat=` or the status
-   arguments of libraries) remain unchanged. Convert the status into an
-   exception right after the call.
-
-6. Compile in debug mode (`FEXCEPT_DEBUG=1`) and run the tests: missing
-   initializations and unhandled frames stop the program and report their
-   location, even if no exception is raised.
-
-Routines which have not been converted yet can call converted ones by catching
-the exception and turning it back into a status value:
-
-```fortran
-    type(down_frame_t) :: down_frame
-    type(exception_t), allocatable :: exc
-    ...
-    call read_config(down_frame, file_name, config)
-    FEXCEPT_CATCH(down_frame, exc)
-    ierr = 0
-    if (allocated(exc)) then
-      select type (error => exc%error)
-      type is (general_error_t)
-        ierr = error%code
-      class default
-        ierr = -1
-      end select
-    end if
-```
-
-For MPI or coarray code, the same steps apply with the corresponding frames
-and macros. Rank- or image-local errors are then collected via
-`FEXCEPT_CREATE_EXCEPTION` and synchronized via the `SYNC_RAISE_EXCEPTION`
-macros (see [MPI exceptions](mpi.md#usage) and [Coarray
-exceptions](coarray.md#usage)).
+(The last line is written by the compiler's runtime and may differ between
+compilers.)
 
 
 ## Functions, pure and elemental procedures
@@ -614,7 +518,10 @@ finalization, which leads to the following rules:
 
 * **Initialize the upstream exception frame with `FEXCEPT_INIT_UP_FRAME` as the
   first statement** of every routine receiving one. A missing initialization
-  is detected when the caller catches or propagates the exception.
+  is detected when the caller catches or propagates the exception, or when the
+  routine raises an exception. If the routine raises none and the caller also
+  fails to handle the frame, neither omission is detected, as the frame never
+  became in need of handling.
 
 * **Declare the downstream exception frames as `type(down_frame_t)`**
   (imported as `down_frame_t => FEXCEPT_DOWN_FRAME_TYPE`). The checks are
