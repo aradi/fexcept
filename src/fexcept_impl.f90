@@ -9,7 +9,7 @@
 submodule (fexcept) fexcept_impl
   use fexcept_helpers, only : check_catch_, check_final_, check_init_, check_propagation_,&
       & check_raise_, frame_kinds
-  implicit none (type, external)
+  implicit none
 
 contains
 
@@ -75,18 +75,63 @@ contains
   end function source_location_as_string
 
 
-  pure recursive module function propagation_info_as_string(this) result(str)
-    class(propagation_info_t), intent(in) :: this
+  pure module function propagation_path_get_length(this) result(length)
+    class(propagation_path_t), intent(in) :: this
+    integer :: length
+
+    length = this%nsteps
+
+  end function propagation_path_get_length
+
+
+  pure module function propagation_path_get_location(this, ind) result(location)
+    class(propagation_path_t), intent(in) :: this
+    integer, intent(in) :: ind
+    type(source_location_t) :: location
+
+    if (ind < 1 .or. ind > this%nsteps) then
+      error stop "FExcept: Propagation step index out of bounds"
+    end if
+    location = this%locations(ind)
+
+  end function propagation_path_get_location
+
+
+  pure module subroutine propagation_path_add_step(this, location)
+    class(propagation_path_t), intent(inout) :: this
+    type(source_location_t), intent(in) :: location
+
+    ! Initial capacity of the location buffer in propagation paths (doubled whenever it is full)
+    integer, parameter :: initial_path_capacity = 4
+
+    type(source_location_t), allocatable :: locations(:)
+
+    if (.not. allocated(this%locations)) then
+      allocate(this%locations(initial_path_capacity))
+    else if (this%nsteps == size(this%locations)) then
+      allocate(locations(2 * size(this%locations)))
+      locations(1 : this%nsteps) = this%locations
+      call move_alloc(locations, this%locations)
+    end if
+    this%nsteps = this%nsteps + 1
+    this%locations(this%nsteps) = location
+
+  end subroutine propagation_path_add_step
+
+
+  pure module function propagation_path_as_string(this) result(str)
+    class(propagation_path_t), intent(in) :: this
     character(:), allocatable :: str
 
-    if (allocated(this%previous)) then
-      str = this%previous%as_string() // new_line("a")
-    else
-      str = ""
-    end if
-    str = str // "-> propagated at " // this%location%as_string()
+    integer :: ii
 
-  end function propagation_info_as_string
+    str = ""
+    do ii = 1, this%nsteps
+      if (ii > 1) str = str // new_line("a")
+      str = str // "-> propagated at " // this%locations(ii)%as_string()
+    end do
+
+  end function propagation_path_as_string
 
 
   pure module function exception_as_string(this) result(str)
@@ -99,7 +144,9 @@ contains
       str = "<No error available>"
     end if
     str = str // new_line("a") // "-> raised at " // this%location%as_string()
-    if (allocated(this%propinfo)) str = str // new_line("a") // this%propinfo%as_string()
+    if (this%propagation_path%get_length() > 0) then
+      str = str // new_line("a") // this%propagation_path%as_string()
+    end if
 
   end function exception_as_string
 
@@ -182,7 +229,9 @@ contains
     call check_raise_(this, frame_kinds%serial, this%init_location, file, line)
     ! Re-raising an exception, which already has a location, is a propagation step
     if (allocated(exc)) then
-      if (allocated(exc%location%file)) call record_propagation_(exc, file, line)
+      if (allocated(exc%location%file)) then
+        call exc%propagation_path%add_step(source_location_t(file, line))
+      end if
     end if
     call this%exception_frame_t%raise_exception(exc, file, line)
 
@@ -243,7 +292,9 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    if (allocated(this%exc_)) call record_propagation_(this%exc_, file, line)
+    if (allocated(this%exc_)) then
+      call this%exc_%propagation_path%add_step(source_location_t(file, line))
+    end if
 
   end subroutine exception_frame_record_propagation
 
@@ -267,21 +318,5 @@ contains
     call check_final_(this, frame_kinds%serial, this%init_location)
 
   end subroutine checked_exception_frame_final
-
-
-  ! Records a propagation step in an exception
-  subroutine record_propagation_(exc, file, line)
-    type(exception_t), intent(inout) :: exc
-    character(*), intent(in) :: file
-    integer, intent(in) :: line
-
-    type(propagation_info_t), allocatable :: propinfo
-
-    allocate(propinfo)
-    propinfo%location = source_location_t(file, line)
-    if (allocated(exc%propinfo)) call move_alloc(exc%propinfo, propinfo%previous)
-    call move_alloc(propinfo, exc%propinfo)
-
-  end subroutine record_propagation_
 
 end submodule fexcept_impl

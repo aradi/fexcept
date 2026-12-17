@@ -20,8 +20,8 @@ module coarray_cases
   use iso_fortran_env, only : team_type
   use fexcept_coarray, only : coarray_down_frame_t => FEXCEPT_COARRAY_DOWN_FRAME_TYPE,&
       & coarray_exception_frame_t, down_frame_t => FEXCEPT_DOWN_FRAME_TYPE, exception_frame_t,&
-      & exception_t, general_error_t, peer_request_t, propagation_info_t, stop_request_t
-  implicit none (type, external)
+      & exception_t, general_error_t, peer_request_t, stop_request_t
+  implicit none
 
   private
   public :: expectation_t, run_case
@@ -46,7 +46,7 @@ module coarray_cases
 
   !> Number of the team containing the raising image, if the images are distributed over two teams
   !! by form_round_robin_teams()
-  integer, parameter :: raising_team = modulo(raising_image - 1, 2) + 1
+  integer, parameter :: raising_team = mod(raising_image - 1, 2) + 1
 
   !> Image index of the raising image within raising_team
   integer, parameter :: raising_team_image = (raising_image - 1) / 2 + 1
@@ -269,9 +269,7 @@ contains
 
     if (this%nsteps >= 0) then
       nsteps = 0
-      if (allocated(exc)) then
-        if (allocated(exc%propinfo)) nsteps = count_steps(exc%propinfo)
-      end if
+      if (allocated(exc)) nsteps = exc%propagation_path%get_length()
       if (nsteps /= this%nsteps) then
         failstat = 1
         write(*, "(a, i0, a, i0, a, i0)") "Image ", image, ": unexpected number of propagation&
@@ -923,24 +921,6 @@ contains
 
   end subroutine propagate_into_team
 
-
-  !> Counts the propagation records starting with a given one
-  recursive function count_steps(propinfo) result(nsteps)
-
-    !> Most recent propagation record
-    type(propagation_info_t), intent(in) :: propinfo
-
-    !> Number of records
-    integer :: nsteps
-
-    if (allocated(propinfo%previous)) then
-      nsteps = count_steps(propinfo%previous) + 1
-    else
-      nsteps = 1
-    end if
-
-  end function count_steps
-
 end module coarray_cases
 
 
@@ -948,7 +928,7 @@ end module coarray_cases
 program test_coarray_cases
   use fexcept_coarray, only : coarray_down_frame_t => FEXCEPT_COARRAY_DOWN_FRAME_TYPE, exception_t
   use coarray_cases, only : expectation_t, run_case
-  implicit none (type, external)
+  implicit none
 
   character(100) :: case
   type(exception_t), allocatable :: exc

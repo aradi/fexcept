@@ -89,6 +89,12 @@ foreach (case IN LISTS compile_fail_cases)
     set_tests_properties(mpi_compile_fail_${case} PROPERTIES WILL_FAIL TRUE)
   endif ()
 endforeach ()
+# nvfortran: no type check of class(t) dummy arguments, if t has type-bound procedures
+fexcept_disable_for_compiler_bug(NVHPC
+  mpi_compile_fail_propagate_serial
+  mpi_compile_fail_propagate_from_serial_with_mpi
+  mpi_compile_fail_propagate_to_serial_with_mpi
+)
 
 
 # Mixed-mode test: project A compiled in production mode, project B in debug mode, independent of

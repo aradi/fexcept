@@ -15,7 +15,7 @@
 module fypp_serial_cases
   use fexcept, only : down_frame_t => ${FEXCEPT_DOWN_FRAME_TYPE}$, exception_frame_t, exception_t,&
       & general_error_t
-  implicit none (type, external)
+  implicit none
 
   private
   public :: run_case, expected_line, expected_trace
@@ -42,7 +42,7 @@ contains
 
     @:FEXCEPT_INIT_UP_FRAME(up_frame)
     ! Propagation steps are appended by the test routines
-    expected_trace = [integer ::]
+    allocate(expected_trace(0))
 
     select case (case)
     case ("no_error")
@@ -61,10 +61,30 @@ contains
       error stop "Unknown test case"
     end select
 
-    if (down_frame%has_exception()) expected_trace = [expected_trace, ${_LINE_ + 1}$]
+    if (down_frame%has_exception()) call expect_step(${_LINE_ + 1}$)
     @:FEXCEPT_PROPAGATE(down_frame, up_frame)
 
   end subroutine run_case
+
+
+  !> Appends the source line of an expected propagation step to expected_trace
+  !!
+  !! The array is extended explicitly, as some compilers do not reallocate arrays on assignment by
+  !! default.
+  !!
+  subroutine expect_step(line)
+
+    !> Source line of the propagation step
+    integer, intent(in) :: line
+
+    integer, allocatable :: buffer(:)
+
+    allocate(buffer(size(expected_trace) + 1))
+    buffer(1 : size(expected_trace)) = expected_trace
+    buffer(size(buffer)) = line
+    call move_alloc(buffer, expected_trace)
+
+  end subroutine expect_step
 
 
   !> Raises an error on request
@@ -98,7 +118,7 @@ contains
     @:FEXCEPT_CREATE_EXCEPTION(exc, general_error_t(message="Raised error, (with comma)"))
     ! The second creation must not overwrite the first exception
     @:FEXCEPT_CREATE_EXCEPTION(exc, general_error_t(message="Second error"))
-    expected_trace = [expected_trace, ${_LINE_ + 1}$]
+    call expect_step(${_LINE_ + 1}$)
     @:FEXCEPT_RAISE_EXCEPTION(up_frame, exc)
     error stop "create_and_raise: Passed FEXCEPT_RAISE_EXCEPTION"
 
@@ -118,7 +138,7 @@ contains
     call raise_error(down_frame, .true.)
     @:FEXCEPT_CATCH(down_frame, exc)
     if (.not. allocated(exc)) error stop "rethrow: No exception caught"
-    expected_trace = [expected_trace, ${_LINE_ + 1}$]
+    call expect_step(${_LINE_ + 1}$)
     @:FEXCEPT_RAISE_EXCEPTION(up_frame, exc)
     error stop "rethrow: Passed FEXCEPT_RAISE_EXCEPTION"
 
@@ -156,9 +176,10 @@ end module fypp_serial_cases
 
 !> Runs the test case given as command line argument and checks the result
 program test_fypp_serial
-  use fexcept, only : down_frame_t => ${FEXCEPT_DOWN_FRAME_TYPE}$, exception_t, propagation_info_t
+  use fexcept, only : down_frame_t => ${FEXCEPT_DOWN_FRAME_TYPE}$, exception_t, propagation_path_t,&
+      & source_location_t
   use fypp_serial_cases, only : expected_line, expected_trace, run_case
-  implicit none (type, external)
+  implicit none
 
   character(100) :: case
   type(exception_t), allocatable :: exc
@@ -180,13 +201,9 @@ program test_fypp_serial
     end if
     if (.not. ok) write(*, "(a)") "Unexpected exception"
   #:if FEXCEPT_DEBUG_MODE
-    if (allocated(exc%propinfo)) then
-      ok = ok .and. trace_matches(exc%propinfo, expected_trace)
-    else
-      ok = ok .and. size(expected_trace) == 0
-    end if
+    ok = ok .and. trace_matches(exc%propagation_path, expected_trace)
   #:else
-    ok = ok .and. .not. allocated(exc%propinfo)
+    ok = ok .and. exc%propagation_path%get_length() == 0
   #:endif
     if (.not. ok) write(*, "(a)") "Unexpected propagation info"
     write(*, "(a)") exc%as_string()
@@ -199,11 +216,11 @@ program test_fypp_serial
 contains
 
 
-  !> Whether the propagation records (most recent first) match the expected lines (oldest first)
-  recursive function trace_matches(propinfo, lines) result(matches)
+  !> Whether the recorded propagation path matches the expected lines (in order of propagation)
+  function trace_matches(path, lines) result(matches)
 
-    !> Most recent propagation record
-    type(propagation_info_t), intent(in) :: propinfo
+    !> Recorded propagation path
+    type(propagation_path_t), intent(in) :: path
 
     !> Expected source lines of the propagation steps
     integer, intent(in) :: lines(:)
@@ -211,18 +228,16 @@ contains
     !> Whether the records match
     logical :: matches
 
-    integer :: nn
+    type(source_location_t) :: location
+    integer :: ii
 
-    nn = size(lines)
-    matches = nn > 0
+    matches = path%get_length() == size(lines)
     if (.not. matches) return
-    matches = propinfo%location%line == lines(nn) .and. propinfo%location%file == "${_FILE_}$"
-    if (.not. matches) return
-    if (allocated(propinfo%previous)) then
-      matches = trace_matches(propinfo%previous, lines(1 : nn - 1))
-    else
-      matches = nn == 1
-    end if
+    do ii = 1, size(lines)
+      location = path%get_location(ii)
+      matches = location%line == lines(ii) .and. location%file == "${_FILE_}$"
+      if (.not. matches) return
+    end do
 
   end function trace_matches
 

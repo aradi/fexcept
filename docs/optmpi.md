@@ -79,7 +79,7 @@ module my_routines
 #endif
   use FEXCEPT_OPTMPI_MODULE, only : exception_t, general_error_t,&
       & optmpi_down_frame_t => FEXCEPT_OPTMPI_DOWN_FRAME_TYPE, optmpi_exception_frame_t
-  implicit none (type, external)
+  implicit none
 
   !> Communicator wrapper (existing with and without MPI)
   type :: comm_t

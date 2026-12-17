@@ -13,7 +13,7 @@
 submodule (fexcept_coarray) fexcept_coarray_impl
   use fexcept_helpers, only : check_catch_, check_final_, check_init_, check_propagation_,&
       & check_raise_, detail_, frame_kinds, stop_
-  implicit none (type, external)
+  implicit none
 
 contains
 

@@ -99,7 +99,7 @@ that the declarations themselves need no macro:
 
 module my_routines
   use fexcept, only : down_frame_t => FEXCEPT_DOWN_FRAME_TYPE, exception_frame_t, general_error_t
-  implicit none (type, external)
+  implicit none
 
   private
   public :: routine_with_exception, pass_through
@@ -150,7 +150,7 @@ At the top level, the exception is caught and reported:
 program main
   use fexcept, only : down_frame_t => FEXCEPT_DOWN_FRAME_TYPE, exception_frame_t, exception_t
   use my_routines, only : pass_through
-  implicit none (type, external)
+  implicit none
 
   type(exception_t), allocatable :: exc
 
@@ -165,7 +165,7 @@ program main
   if (allocated(exc)) then
     write(*, "(2a)") "Error: ", exc%error%as_string()
     write(*, "(2a)") "Location: ", exc%location%as_string()
-    stop 1, quiet=.true.
+    stop 1
   end if
 
 end program main
@@ -220,7 +220,7 @@ must be a `pure` function returning a `character(:), allocatable` string:
 ```fortran
 module my_errors
   use fexcept, only : error_t
-  implicit none (type, external)
+  implicit none
 
   private
   public :: file_error_t
@@ -280,7 +280,7 @@ program main
   use fexcept, only : down_frame_t => FEXCEPT_DOWN_FRAME_TYPE, exception_frame_t, exception_t,&
       & stop_request_t
   use my_routines, only : pass_through
-  implicit none (type, external)
+  implicit none
 
   type(exception_t), allocatable :: exc
 
@@ -297,7 +297,7 @@ program main
     class default
       write(*, "(2a)") "Error: ", error%as_string()
       write(*, "(2a)") "Location: ", exc%location%as_string()
-      stop 1, quiet=.true.
+      stop 1
     end select
   end if
 
@@ -326,6 +326,10 @@ frame is checked). A re-raise is recorded if the caller of the re-raising
 routine was compiled in debug mode (the upstream frame is checked). If all code
 is compiled in production mode, `as_string()` only returns the error and its
 origin.
+
+To process the steps in your code, use the component `propagation_path` of the
+exception: its method `get_length()` returns the number of recorded steps,
+`get_location(ii)` the location of step `ii` (as `source_location_t`).
 
 In debug mode, the error stops triggered by a misuse also report the location
 of the macro which detected it. If a frame is passed to a routine while it

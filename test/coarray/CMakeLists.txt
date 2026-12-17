@@ -11,6 +11,7 @@ include(CMakePushCheckState)
 cmake_push_check_state(RESET)
 set(CMAKE_REQUIRED_FLAGS "${FEXCEPT_COARRAY_FLAGS}")
 set(CMAKE_REQUIRED_LINK_OPTIONS ${FEXCEPT_COARRAY_LINK_OPTIONS})
+set(CMAKE_REQUIRED_LIBRARIES ${FEXCEPT_COARRAY_LINK_ITEMS})
 check_source_compiles(Fortran [=[
 program check_return_in_team
   implicit none

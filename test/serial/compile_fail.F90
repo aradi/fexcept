@@ -13,7 +13,7 @@
 !!
 module compile_fail
   use fexcept, only : error_t, exception_frame_t, exception_t, general_error_t
-  implicit none (type, external)
+  implicit none
 
 contains
 

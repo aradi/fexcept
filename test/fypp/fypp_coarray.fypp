@@ -17,7 +17,7 @@ module fypp_coarray_cases
   use fexcept_coarray, only : coarray_down_frame_t => ${FEXCEPT_COARRAY_DOWN_FRAME_TYPE}$,&
       & coarray_exception_frame_t, down_frame_t => ${FEXCEPT_DOWN_FRAME_TYPE}$, exception_frame_t,&
       & exception_t, general_error_t
-  implicit none (type, external)
+  implicit none
 
   private
   public :: run_case, expected_line
@@ -152,7 +152,7 @@ program test_fypp_coarray
   use fexcept_coarray, only : coarray_down_frame_t => ${FEXCEPT_COARRAY_DOWN_FRAME_TYPE}$,&
       & exception_t, general_error_t, peer_request_t
   use fypp_coarray_cases, only : expected_line, run_case
-  implicit none (type, external)
+  implicit none
 
   character(100) :: case
   type(exception_t), allocatable :: exc

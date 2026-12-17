@@ -14,7 +14,7 @@ submodule (fexcept_mpi) fexcept_mpi_impl
   use mpi_f08, only : MPI_Allreduce, MPI_LOGICAL, MPI_LOR, operator(/=)
   use fexcept_helpers, only : check_catch_, check_final_, check_init_, check_propagation_,&
       & check_raise_, frame_kinds
-  implicit none (type, external)
+  implicit none
 
 contains
 

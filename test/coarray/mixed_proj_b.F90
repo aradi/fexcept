@@ -16,7 +16,7 @@ module coarray_proj_b
   use fexcept_coarray, only : coarray_down_frame_t => FEXCEPT_COARRAY_DOWN_FRAME_TYPE,&
       & coarray_exception_frame_t
   use coarray_proj_a, only : a_missing_init, a_raise_on_image1, a_sloppy
-  implicit none (type, external)
+  implicit none
 
   private
   public :: run_case
@@ -74,7 +74,7 @@ end module coarray_proj_b
 program test_coarray_mixed
   use fexcept_coarray, only : coarray_down_frame_t => FEXCEPT_COARRAY_DOWN_FRAME_TYPE, exception_t
   use coarray_proj_b, only : run_case
-  implicit none (type, external)
+  implicit none
 
   character(100) :: case
   type(exception_t), allocatable :: exc

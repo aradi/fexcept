@@ -20,8 +20,9 @@ permissions:
 
 jobs:
 
-  test:
-    name: Tests (${{ matrix.os }}, ${{ matrix.build-type }}, MPI ${{ matrix.mpi }})
+  # Tests with gfortran, without MPI and with OpenMPI and MPICH
+  gfortran:
+    name: Tests (gfortran, ${{ matrix.os }}, ${{ matrix.variant }}, ${{ matrix.build-type }})
     runs-on: ${{ matrix.os }}
 
     strategy:
@@ -29,11 +30,11 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
         build-type: [Debug, Release]
-        mpi: [none, openmpi, mpich]
+        variant: [serial, openmpi, mpich]
         exclude:
           # The MPICH of Homebrew lacks the mpi_f08 module
           - os: macos-latest
-            mpi: mpich
+            variant: mpich
 
     env:
       # Allow more MPI processes than available cores (Open MPI 4 and 5; MPICH allows it anyway)
@@ -51,11 +52,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends gfortran ninja-build
 
       - name: Install Open MPI (Linux)
-        if: runner.os == 'Linux' && matrix.mpi == 'openmpi'
+        if: runner.os == 'Linux' && matrix.variant == 'openmpi'
         run: sudo apt-get install -y --no-install-recommends libopenmpi-dev openmpi-bin
 
       - name: Install MPICH (Linux)
-        if: runner.os == 'Linux' && matrix.mpi == 'mpich'
+        if: runner.os == 'Linux' && matrix.variant == 'mpich'
         run: sudo apt-get install -y --no-install-recommends libmpich-dev mpich
 
       - name: Install compiler and build tools (macOS)
@@ -63,7 +64,7 @@ jobs:
         run: brew install gcc ninja
 
       - name: Install Open MPI (macOS)
-        if: runner.os == 'macOS' && matrix.mpi == 'openmpi'
+        if: runner.os == 'macOS' && matrix.variant == 'openmpi'
         run: |
           brew install open-mpi
           # The default temporary directory is too long for the Open MPI session directory
@@ -82,7 +83,7 @@ jobs:
           cmake -B _build -G Ninja
           -DCMAKE_BUILD_TYPE=${{ matrix.build-type }}
           -DCMAKE_Fortran_COMPILER=gfortran
-          -DFEXCEPT_WITH_MPI=${{ matrix.mpi == 'none' && 'OFF' || 'ON' }}
+          -DFEXCEPT_WITH_MPI=${{ matrix.variant == 'serial' && 'OFF' || 'ON' }}
 
       - name: Build
         run: cmake --build _build
@@ -102,7 +103,7 @@ jobs:
         run: >
           test/integration/meson/run_tests.sh
           ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }}
-          ${{ matrix.mpi == 'none' && 'serial' || 'mpi' }}
+          ${{ matrix.variant == 'serial' && 'serial' || 'mpi' }}
 
       - name: Install fpm
         uses: fortran-lang/setup-fpm@v12
@@ -115,17 +116,18 @@ jobs:
         run: >
           test/integration/fpm/run_tests.sh
           ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }}
-          ${{ matrix.mpi == 'none' && 'serial' || 'mpi' }}
+          ${{ matrix.variant == 'serial' && 'serial' || 'mpi' }}
 
-  # Tests of the MPI exceptions with ifx and Intel MPI (Intel oneAPI)
-  mpi-ifx:
-    name: MPI tests (ifx, Intel MPI, ${{ matrix.build-type }})
+  # Tests with ifx (Intel oneAPI): serial only, with Intel MPI (mpi) and with coarrays
+  ifx:
+    name: Tests (ifx, ubuntu-latest, ${{ matrix.variant }}, ${{ matrix.build-type }})
     runs-on: ubuntu-latest
 
     strategy:
       fail-fast: false
       matrix:
         build-type: [Debug, Release]
+        variant: [serial, mpi, coarray]
 
     env:
       FC: ifx
@@ -137,7 +139,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Install compiler, MPI and build tools
+      - name: Install compiler and build tools
         run: |
           keyring=/usr/share/keyrings/oneapi-archive-keyring.gpg
           wget -qO- https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB \
@@ -145,13 +147,22 @@ jobs:
           echo "deb [signed-by=${keyring}] https://apt.repos.intel.com/oneapi all main" \
             | sudo tee /etc/apt/sources.list.d/oneAPI.list
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build \
-            intel-oneapi-compiler-fortran intel-oneapi-mpi intel-oneapi-mpi-devel
+          sudo apt-get install -y --no-install-recommends ninja-build intel-oneapi-compiler-fortran
+
+      - name: Install Intel MPI
+        # The coarray runtime of ifx needs the Intel MPI runtime as well
+        if: matrix.variant != 'serial'
+        run: >
+          sudo apt-get install -y --no-install-recommends intel-oneapi-mpi
+          ${{ matrix.variant == 'mpi' && 'intel-oneapi-mpi-devel' || '' }}
+
+      - name: Set up oneAPI environment
+        run: |
           # Make the oneAPI environment available in the following steps
           source /opt/intel/oneapi/setvars.sh
           printenv >> "$GITHUB_ENV"
           ifx --version
-          mpiifx --version
+          if [[ "${{ matrix.variant }}" == "mpi" ]]; then mpiifx --version; fi
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -171,7 +182,9 @@ jobs:
           cmake -B _build -G Ninja
           -DCMAKE_BUILD_TYPE=${{ matrix.build-type }}
           -DCMAKE_Fortran_COMPILER=ifx
-          -DFEXCEPT_WITH_MPI=ON
+          -DFEXCEPT_WITH_MPI=${{ matrix.variant == 'mpi' && 'ON' || 'OFF' }}
+          -DFEXCEPT_WITH_COARRAY=${{ matrix.variant == 'coarray' && 'ON' || 'OFF' }}
+          ${{ matrix.variant == 'coarray' && '-DFEXCEPT_COARRAY_FLAGS=-coarray=shared' || '' }}
 
       - name: Build
         run: cmake --build _build
@@ -184,19 +197,21 @@ jobs:
           FEXCEPT_TEST_FROM_GIT: "1"
         run: >
           test/integration/meson/run_tests.sh
-          ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} mpi
+          ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }}
+          ${{ matrix.variant }}
 
       - name: Test (fpm)
         env:
           FEXCEPT_TEST_FROM_GIT: "1"
         run: >
           test/integration/fpm/run_tests.sh
-          ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} mpi
+          ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }}
+          ${{ matrix.variant }}
 
-  # Tests of the coarray exceptions with gfortran (GCC 16 or newer is needed for -fcoarray=shared,
-  # therefore a Fedora container is used) and ifx (Intel oneAPI)
-  coarray-gfortran:
-    name: Coarray tests (gfortran, ${{ matrix.build-type }})
+  # Tests of the coarray exceptions with gfortran (needs a gfortran with the shared memory coarray
+  # runtime, therefore a Fedora container is used)
+  gfortran-coarray:
+    name: Tests (gfortran, ubuntu-latest, coarray, ${{ matrix.build-type }})
     runs-on: ubuntu-latest
     container: fedora:latest
 
@@ -239,79 +254,6 @@ jobs:
           -DCMAKE_BUILD_TYPE=${{ matrix.build-type }}
           -DFEXCEPT_WITH_COARRAY=ON
           -DFEXCEPT_COARRAY_FLAGS=-fcoarray=shared
-
-      - name: Build
-        run: cmake --build _build
-
-      - name: Test
-        run: ctest --test-dir _build --output-on-failure
-
-      - name: Test (Meson)
-        env:
-          FEXCEPT_TEST_FROM_GIT: "1"
-        run: >
-          test/integration/meson/run_tests.sh
-          ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} coarray
-
-      - name: Test (fpm)
-        env:
-          FEXCEPT_TEST_FROM_GIT: "1"
-        run: >
-          test/integration/fpm/run_tests.sh
-          ${{ matrix.build-type == 'Debug' && 'debug' || 'release' }} coarray
-
-  coarray-ifx:
-    name: Coarray tests (ifx, ${{ matrix.build-type }})
-    runs-on: ubuntu-latest
-
-    strategy:
-      fail-fast: false
-      matrix:
-        build-type: [Debug, Release]
-
-    env:
-      FC: ifx
-      FPM_FC: ifx
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
-      - name: Install compiler and build tools
-        # The coarray runtime of ifx needs Intel MPI
-        run: |
-          keyring=/usr/share/keyrings/oneapi-archive-keyring.gpg
-          wget -qO- https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB \
-            | gpg --dearmor | sudo tee "${keyring}" > /dev/null
-          echo "deb [signed-by=${keyring}] https://apt.repos.intel.com/oneapi all main" \
-            | sudo tee /etc/apt/sources.list.d/oneAPI.list
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build \
-            intel-oneapi-compiler-fortran intel-oneapi-mpi
-          # Make the oneAPI environment available in the following steps
-          source /opt/intel/oneapi/setvars.sh
-          printenv >> "$GITHUB_ENV"
-          ifx --version
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.x"
-
-      - name: Install Python tools
-        run: pip install "fypp>=3.3" meson
-
-      - name: Install fpm
-        uses: fortran-lang/setup-fpm@v12
-        with:
-          fpm-version: v0.14.0
-
-      - name: Configure
-        run: >
-          cmake -B _build -G Ninja
-          -DCMAKE_BUILD_TYPE=${{ matrix.build-type }}
-          -DFEXCEPT_WITH_COARRAY=ON
-          -DFEXCEPT_COARRAY_FLAGS=-coarray=shared
 
       - name: Build
         run: cmake --build _build

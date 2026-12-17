@@ -65,7 +65,7 @@ module my_mpi_routines
   use mpi_f08, only : MPI_Comm, MPI_Comm_rank
   use fexcept_mpi, only : exception_t, general_error_t,&
       & mpi_down_frame_t => FEXCEPT_MPI_DOWN_FRAME_TYPE, mpi_exception_frame_t
-  implicit none (type, external)
+  implicit none
 
   private
   public :: raise_on_some_ranks, pass_through
@@ -125,7 +125,7 @@ program main
   use fexcept_mpi, only : error_t, exception_t, mpi_down_frame_t => FEXCEPT_MPI_DOWN_FRAME_TYPE,&
       & peer_request_t, stop_request_t
   use my_mpi_routines, only : pass_through
-  implicit none (type, external)
+  implicit none
 
   type(exception_t), allocatable :: exc
   integer :: myrank, highest, reporting_rank
@@ -165,7 +165,7 @@ program main
   call MPI_Finalize()
 
   ! All ranks exit with failure if any of them had a real error
-  if (highest == 2) stop 1, quiet=.true.
+  if (highest == 2) stop 1
 
 contains
 

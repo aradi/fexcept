@@ -16,7 +16,7 @@ module fypp_mpi_cases
   use fexcept_mpi, only : down_frame_t => ${FEXCEPT_DOWN_FRAME_TYPE}$, exception_frame_t,&
       & exception_t, general_error_t, mpi_down_frame_t => ${FEXCEPT_MPI_DOWN_FRAME_TYPE}$,&
       & mpi_exception_frame_t
-  implicit none (type, external)
+  implicit none
 
   private
   public :: run_case, expected_line
@@ -144,7 +144,7 @@ program test_fypp_mpi
   use fexcept_mpi, only : exception_t, general_error_t,&
       & mpi_down_frame_t => ${FEXCEPT_MPI_DOWN_FRAME_TYPE}$, peer_request_t
   use fypp_mpi_cases, only : expected_line, run_case
-  implicit none (type, external)
+  implicit none
 
   character(100) :: case
   type(exception_t), allocatable :: exc

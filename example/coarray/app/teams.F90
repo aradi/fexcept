@@ -22,7 +22,7 @@ program example_coarray_teams
   use iso_fortran_env, only : INITIAL_TEAM, team_type
   use fexcept_coarray, only : coarray_down_frame_t => FEXCEPT_COARRAY_DOWN_FRAME_TYPE,&
       & coarray_exception_frame_t, error_t, exception_t, general_error_t
-  implicit none (type, external)
+  implicit none
 
   !> Number of teams to create
   integer, parameter :: nteams = 2
@@ -43,7 +43,7 @@ program example_coarray_teams
     call write_image_message("Exception occurred: ")
     call write_image_message("Message: " // exc%error%as_string())
     call write_image_message("Location: " // exc%location%as_string())
-    stop 1, quiet=.true.
+    stop 1
   end if
 
 contains

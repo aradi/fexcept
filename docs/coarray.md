@@ -123,7 +123,7 @@ passed through by another routine:
 module my_coarray_routines
   use fexcept_coarray, only : coarray_down_frame_t => FEXCEPT_COARRAY_DOWN_FRAME_TYPE,&
       & coarray_exception_frame_t, exception_t, general_error_t
-  implicit none (type, external)
+  implicit none
 
   private
   public :: raise_on_some_images, pass_through
@@ -176,7 +176,7 @@ program main
   use fexcept_coarray, only : coarray_down_frame_t => FEXCEPT_COARRAY_DOWN_FRAME_TYPE, error_t,&
       & exception_t, peer_request_t, stop_request_t
   use my_coarray_routines, only : pass_through
-  implicit none (type, external)
+  implicit none
 
   type(exception_t), allocatable :: exc
   integer :: severity, highest, reporting_image
@@ -211,7 +211,7 @@ program main
   end if
 
   ! All images exit with failure if any of them had a real error
-  if (highest == 2) stop 1, quiet=.true.
+  if (highest == 2) stop 1
 
 contains
 

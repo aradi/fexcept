@@ -4,11 +4,11 @@
 
 !> API of the FExcept library for serial builds
 module fexcept
-  implicit none (type, external)
+  implicit none
 
   private
   public :: error_t, general_error_t, stop_request_t, peer_request_t
-  public :: source_location_t, propagation_info_t
+  public :: source_location_t, propagation_path_t
   public :: exception_t
   public :: exception_frame_t, checked_exception_frame_t
 
@@ -94,21 +94,27 @@ module fexcept
   end type source_location_t
 
 
-  !> Propagation information recorded during the exception propagation
+  !> Path of an exception from the location where it was raised upwards (propagation steps)
   !!
-  !! Currently only recorded by checked exception frames.
+  !! The way the steps are stored is an implementation detail; access them via the type-bound
+  !! procedures only.
   !!
-  type :: propagation_info_t
+  type :: propagation_path_t
+    private
 
-    !> Location of the propagation command
-    type(source_location_t) :: location
+    !> Buffer for the locations of the propagation steps (unallocated if no step was recorded).
+    !! Only the first nsteps entries are valid.
+    type(source_location_t), allocatable :: locations(:)
 
-    !> Previous propagation info
-    type(propagation_info_t), allocatable :: previous
+    !> Number of recorded propagation steps
+    integer :: nsteps = 0
 
   contains
-    procedure :: as_string => propagation_info_as_string
-  end type propagation_info_t
+    procedure :: get_length => propagation_path_get_length
+    procedure :: get_location => propagation_path_get_location
+    procedure :: add_step => propagation_path_add_step
+    procedure :: as_string => propagation_path_as_string
+  end type propagation_path_t
 
 
   !> Exception storing the error with information about the location of its origin
@@ -120,8 +126,9 @@ module fexcept
     !> The source location of the error
     type(source_location_t) :: location
 
-    !> Propagation record (starting with most recent, unallocated if propagation was not recorded)
-    type(propagation_info_t), allocatable :: propinfo
+    !> Propagation steps in the order they were taken (empty if propagation was not recorded).
+    !! Currently only recorded by checked exception frames.
+    type(propagation_path_t) :: propagation_path
 
   contains
     procedure :: as_string => exception_as_string
@@ -231,16 +238,58 @@ module fexcept
     end function source_location_as_string
 
 
-    !> Represents the propagation info as string for user output
-    pure recursive module function propagation_info_as_string(this) result(str)
+    !> Number of propagation steps in the path
+    pure module function propagation_path_get_length(this) result(length)
 
       !> Instance
-      class(propagation_info_t), intent(in) :: this
+      class(propagation_path_t), intent(in) :: this
+
+      !> Number of steps (0 if no steps were recorded)
+      integer :: length
+
+    end function propagation_path_get_length
+
+
+    !> Location of a given propagation step
+    pure module function propagation_path_get_location(this, ind) result(location)
+
+      !> Instance
+      class(propagation_path_t), intent(in) :: this
+
+      !> Index of the step (1 <= ind <= get_length())
+      integer, intent(in) :: ind
+
+      !> Location of the step
+      type(source_location_t) :: location
+
+    end function propagation_path_get_location
+
+
+    !> Appends a propagation step to the path
+    pure module subroutine propagation_path_add_step(this, location)
+
+      !> Instance
+      class(propagation_path_t), intent(inout) :: this
+
+      !> Location of the step
+      type(source_location_t), intent(in) :: location
+
+    end subroutine propagation_path_add_step
+
+
+    !> Represents the propagation path as a string for user output
+    !!
+    !! Contains one line for each step (empty string if no steps were recorded).
+    !!
+    pure module function propagation_path_as_string(this) result(str)
+
+      !> Instance
+      class(propagation_path_t), intent(in) :: this
 
       !> String representation
       character(:), allocatable :: str
 
-    end function propagation_info_as_string
+    end function propagation_path_as_string
 
 
     !> Represents the exception as a string for user output

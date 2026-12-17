@@ -82,7 +82,7 @@ A routine which can fail takes an (upstream) exception frame as argument,
 initializes it as its first statement, and raises errors into it if necessary.
 
 ```fortran
-! Include the fpp-style macros (expanded by the compiler's preprocessor)
+! FExcept macros (fpp-style, expanded by the preprocessor of the compiler)
 #include "fexcept.fpp"
 
 module my_library
@@ -528,15 +528,32 @@ add_custom_command(
 
 ## Tested toolchains
 
-FExcept is tested with the following compilers and libraries. Other
-standard-conforming compilers and MPI libraries should work as well.
+FExcept is tested with the following compilers, MPI libraries and coarray
+runtimes. Other standard-conforming compilers and MPI libraries should work as
+well.
 
-| Compiler            | Platform     | Serial | MPI               | Coarray |
-|---------------------|--------------|--------|-------------------|----------|
-| gfortran 16         | Linux/x86_64 | ✓      | ✓ Open MPI, MPICH | ✓ shared |
-| gfortran 16         | macOS/arm64  | ✓      | ✓ Open MPI        | –        |
-| Intel ifx 2026      | Linux/x86_64 | ✓      | ✓ Intel MPI       | ✓ shared |
-| NAG Fortran 7.2     | Linux/x86_64 | ✓      | –                 | ✓ cosmp  |
+| Compiler              | Platform     | Variants                                  |
+|-----------------------|--------------|-------------------------------------------|
+| gfortran 15.2         | Linux/x86_64 | serial, MPI (Open MPI, MPICH)             |
+| gfortran 16.2         | Linux/x86_64 | serial, MPI (Open MPI), coarray (shared)  |
+| gfortran 16.2         | macOS/arm64  | serial, MPI (Open MPI)                    |
+| ifx 2026.3            | Linux/x86_64 | serial, MPI (Intel MPI), coarray (shared) |
+| nagfor 7.2            | Linux/x86_64 | serial, coarray (cosmp)                   |
+| flang 23.1            | Linux/x86_64 | serial                                    |
+| lfortran 0.71 (1, 2)  | Linux/x86_64 | serial                                    |
+| nvfortran 26.11 (3)   | Linux/x86_64 | serial, MPI (Open MPI)                    |
+
+(1) lfortran must be invoked with the option `--separate-compilation` for all
+code (FExcept and the code using it), as build systems compile each file
+separately.
+
+(2) lfortran does not reject some invalid uses of the macros at compile time
+(e.g. passing an exception where an error is expected), so check your code with
+one of the other compilers as well.
+
+(3) nvfortran does not reject some invalid uses of the macros at compile time
+(e.g. propagating a serial frame into an MPI frame rank-locally), so check your
+code with one of the other compilers as well.
 
 
 ## Documentation

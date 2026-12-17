@@ -9,7 +9,7 @@
 program example_serial_simple
   use fexcept, only : down_frame_t => FEXCEPT_DOWN_FRAME_TYPE, exception_frame_t, exception_t,&
       & general_error_t
-  implicit none (type, external)
+  implicit none
 
   type(exception_t), allocatable :: exc
 
@@ -28,7 +28,7 @@ program example_serial_simple
     write(*, "(a)") "Exception occurred: "
     write(*, "(2a)") "Message: ", exc%error%as_string()
     write(*, "(2a)") "Location: ", exc%location%as_string()
-    stop 1, quiet=.true.
+    stop 1
   end if
 
 contains

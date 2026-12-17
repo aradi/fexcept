@@ -13,7 +13,7 @@
 module proj_a
   use fexcept, only : down_frame_t => FEXCEPT_DOWN_FRAME_TYPE, exception_frame_t, exception_t,&
       & general_error_t
-  implicit none (type, external)
+  implicit none
 
   private
   public :: a_raise, a_missing_init, a_raise_missing_init, a_sloppy, a_call_callback, callback_i

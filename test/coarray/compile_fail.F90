@@ -20,7 +20,7 @@ module compile_fail
   use fexcept, only : down_frame_t => FEXCEPT_DOWN_FRAME_TYPE, exception_frame_t
   use fexcept_coarray, only : coarray_down_frame_t => FEXCEPT_COARRAY_DOWN_FRAME_TYPE,&
       & coarray_exception_frame_t, error_t, exception_t, general_error_t
-  implicit none (type, external)
+  implicit none
 
   private
   public :: misuse, serial_calling_coarray

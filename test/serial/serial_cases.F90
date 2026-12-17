@@ -15,7 +15,7 @@
 module serial_cases
   use fexcept, only : down_frame_t => FEXCEPT_DOWN_FRAME_TYPE, exception_frame_t, exception_t,&
       & general_error_t, stop_request_t
-  implicit none (type, external)
+  implicit none
 
   private
   public :: run_case, expected_message, expected_line, expected_stop, expected_trace
@@ -53,7 +53,7 @@ contains
 
     FEXCEPT_INIT_UP_FRAME(up_frame)
     ! Propagation steps are appended by the test routines
-    expected_trace = [integer ::]
+    allocate(expected_trace(0))
 
     select case (case)
 
@@ -71,6 +71,10 @@ contains
 
     case ("rethrow")
       call rethrow(down_frame)
+
+    case ("propagate_deep")
+      ! More propagation steps than the initial capacity of the propagation path
+      call propagate_deep(down_frame, 9)
 
     case ("error_code")
       call raise_error_code(down_frame)
@@ -105,10 +109,30 @@ contains
     end select
 
     ! Propagating an exception is recorded as propagation step (macro in the next line)
-    if (down_frame%has_exception()) expected_trace = [expected_trace, __LINE__ + 1]
+    if (down_frame%has_exception()) call expect_step(__LINE__ + 1)
     FEXCEPT_PROPAGATE(down_frame, up_frame)
 
   end subroutine run_case
+
+
+  !> Appends the source line of an expected propagation step to expected_trace
+  !!
+  !! The array is extended explicitly, as some compilers do not reallocate arrays on assignment by
+  !! default.
+  !!
+  subroutine expect_step(line)
+
+    !> Source line of the propagation step
+    integer, intent(in) :: line
+
+    integer, allocatable :: buffer(:)
+
+    allocate(buffer(size(expected_trace) + 1))
+    buffer(1 : size(expected_trace)) = expected_trace
+    buffer(size(buffer)) = line
+    call move_alloc(buffer, expected_trace)
+
+  end subroutine expect_step
 
 
   !-------------------------------------------------------------------------------------------------
@@ -189,7 +213,7 @@ contains
       FEXCEPT_CREATE_EXCEPTION(exc, general_error_t(message="Created error"))
     end if
     ! Raising an exception with a location is recorded as propagation step
-    if (create) expected_trace = [expected_trace, __LINE__]; FEXCEPT_RAISE_EXCEPTION(up_frame, exc)
+    if (create) call expect_step(__LINE__); FEXCEPT_RAISE_EXCEPTION(up_frame, exc)
     if (create) then
       error stop "raise_exception: Passed FEXCEPT_RAISE_EXCEPTION with allocated exception"
     end if
@@ -215,10 +239,33 @@ contains
     FEXCEPT_CATCH(down_frame, exc)
     if (.not. allocated(exc)) error stop "rethrow: No exception caught"
     ! The exception must keep the location of the original raise, re-raising is recorded
-    expected_trace = [expected_trace, __LINE__]; FEXCEPT_RAISE_EXCEPTION(up_frame, exc)
+    call expect_step(__LINE__); FEXCEPT_RAISE_EXCEPTION(up_frame, exc)
     error stop "rethrow: Passed FEXCEPT_RAISE_EXCEPTION"
 
   end subroutine rethrow
+
+
+  !> Raises an error at the bottom of a recursion and propagates it through all recursion levels
+  recursive subroutine propagate_deep(up_frame, depth)
+
+    !> Upstream exception frame
+    class(exception_frame_t), intent(inout) :: up_frame
+
+    !> Number of recursion levels below the current one
+    integer, intent(in) :: depth
+
+    type(down_frame_t) :: down_frame
+
+    FEXCEPT_INIT_UP_FRAME(up_frame)
+    if (depth > 0) then
+      call propagate_deep(down_frame, depth - 1)
+    else
+      call raise_error(down_frame, .true.)
+    end if
+    call expect_step(__LINE__ + 1)
+    FEXCEPT_PROPAGATE(down_frame, up_frame)
+
+  end subroutine propagate_deep
 
 
   !-------------------------------------------------------------------------------------------------
@@ -286,10 +333,10 @@ end module serial_cases
 
 !> Runs the serial test case given as command line argument and checks the result
 program test_serial_cases
-  use fexcept, only : down_frame_t => FEXCEPT_DOWN_FRAME_TYPE, exception_t, propagation_info_t,&
-      & stop_request_t
+  use fexcept, only : down_frame_t => FEXCEPT_DOWN_FRAME_TYPE, exception_t, propagation_path_t,&
+      & source_location_t, stop_request_t
   use serial_cases, only : expected_line, expected_message, expected_stop, expected_trace, run_case
-  implicit none (type, external)
+  implicit none
 
   character(100) :: case
   type(exception_t), allocatable :: exc
@@ -320,13 +367,9 @@ program test_serial_cases
         & exc%location%line
     ! Propagation steps are only recorded by checked frames (debug mode)
 #if FEXCEPT_DEBUG
-    if (allocated(exc%propinfo)) then
-      ok = ok .and. trace_matches(exc%propinfo, expected_trace)
-    else
-      ok = ok .and. size(expected_trace) == 0
-    end if
+    ok = ok .and. trace_matches(exc%propagation_path, expected_trace)
 #else
-    ok = ok .and. .not. allocated(exc%propinfo)
+    ok = ok .and. exc%propagation_path%get_length() == 0
 #endif
     if (.not. ok) write(*, "(a)") "Unexpected propagation info"
     write(*, "(a)") exc%as_string()
@@ -339,11 +382,11 @@ program test_serial_cases
 contains
 
 
-  !> Whether the propagation records (most recent first) match the expected lines (oldest first)
-  recursive function trace_matches(propinfo, lines) result(matches)
+  !> Whether the recorded propagation path matches the expected lines (in order of propagation)
+  function trace_matches(path, lines) result(matches)
 
-    !> Most recent propagation record
-    type(propagation_info_t), intent(in) :: propinfo
+    !> Recorded propagation path
+    type(propagation_path_t), intent(in) :: path
 
     !> Expected source lines of the propagation steps
     integer, intent(in) :: lines(:)
@@ -351,18 +394,16 @@ contains
     !> Whether the records match
     logical :: matches
 
-    integer :: nn
+    type(source_location_t) :: location
+    integer :: ii
 
-    nn = size(lines)
-    matches = nn > 0
+    matches = path%get_length() == size(lines)
     if (.not. matches) return
-    matches = propinfo%location%line == lines(nn) .and. propinfo%location%file == __FILE__
-    if (.not. matches) return
-    if (allocated(propinfo%previous)) then
-      matches = trace_matches(propinfo%previous, lines(1 : nn - 1))
-    else
-      matches = nn == 1
-    end if
+    do ii = 1, size(lines)
+      location = path%get_location(ii)
+      matches = location%line == lines(ii) .and. location%file == __FILE__
+      if (.not. matches) return
+    end do
 
   end function trace_matches
 

@@ -32,7 +32,7 @@ program example_optmpi_simple
       & exception_t, general_error_t, optmpi_down_frame_t => FEXCEPT_OPTMPI_DOWN_FRAME_TYPE,&
       & optmpi_exception_frame_t
 #endif
-  implicit none (type, external)
+  implicit none
 
   !> Communicator wrapper, existing with and without MPI
   type :: comm_t
@@ -72,7 +72,7 @@ program example_optmpi_simple
 #if FEXCEPT_OPTMPI_WITH_MPI
   call MPI_Finalize()
 #endif
-  if (allocated(exc)) stop 1, quiet=.true.
+  if (allocated(exc)) stop 1
 
 contains
 

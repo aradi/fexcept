@@ -40,6 +40,30 @@ function (fexcept_add_coarray_test)
   set_tests_properties(${arg_NAME} PROPERTIES TIMEOUT 30 ENVIRONMENT "${env}")
 endfunction ()
 
+# Disables tests which are known to fail with a given compiler due to a bug of it
+#
+# The tests are disabled (reported as not run by CTest) unless FEXCEPT_TEST_KNOWN_COMPILER_BUGS is
+# set, which can be used to check whether a new compiler version fixed the bug. The tests must have
+# been added already.
+#
+# Usage: fexcept_disable_for_compiler_bug(<compiler_id> <test>...)
+#
+# compiler_id: value of CMAKE_Fortran_COMPILER_ID identifying the compiler (e.g. NVHPC)
+#
+function (fexcept_disable_for_compiler_bug compiler_id)
+  foreach (test IN LISTS ARGN)
+    if (NOT TEST ${test})
+      message(FATAL_ERROR "fexcept_disable_for_compiler_bug: unknown test '${test}'")
+    endif ()
+  endforeach ()
+  if (FEXCEPT_TEST_KNOWN_COMPILER_BUGS OR NOT CMAKE_Fortran_COMPILER_ID STREQUAL compiler_id)
+    return()
+  endif ()
+  set_tests_properties(${ARGN} PROPERTIES DISABLED TRUE)
+  list(JOIN ARGN ", " tests)
+  message(STATUS "Disabled tests failing due to known compiler bugs: ${tests}")
+endfunction ()
+
 add_subdirectory(serial)
 if (FEXCEPT_WITH_MPI)
   add_subdirectory(mpi)

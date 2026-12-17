@@ -17,8 +17,8 @@ module mpi_cases
   use mpi_f08
   use fexcept_mpi, only : down_frame_t => FEXCEPT_DOWN_FRAME_TYPE, exception_frame_t, exception_t,&
       & general_error_t, mpi_down_frame_t => FEXCEPT_MPI_DOWN_FRAME_TYPE, mpi_exception_frame_t,&
-      & peer_request_t, propagation_info_t, stop_request_t
-  implicit none (type, external)
+      & peer_request_t, stop_request_t
+  implicit none
 
   private
   public :: expectation_t, run_case
@@ -42,8 +42,8 @@ module mpi_cases
   integer, parameter :: raising_rank = 0
 
   !> Group (color) containing the raising rank, if the ranks are split into two groups by
-  !! modulo(rank, 2)
-  integer, parameter :: raising_group = modulo(raising_rank, 2)
+  !! mod(rank, 2)
+  integer, parameter :: raising_group = mod(raising_rank, 2)
 
   !> Rank of the raising rank within the sub-communicator of raising_group
   integer, parameter :: raising_group_rank = raising_rank / 2
@@ -243,9 +243,7 @@ contains
 
     if (this%nsteps >= 0) then
       nsteps = 0
-      if (allocated(exc)) then
-        if (allocated(exc%propinfo)) nsteps = count_steps(exc%propinfo)
-      end if
+      if (allocated(exc)) nsteps = exc%propagation_path%get_length()
       if (nsteps /= this%nsteps) then
         failstat = 1
         write(*, "(a, i0, a, i0, a, i0)") "Rank ", rank, ": unexpected number of propagation&
@@ -786,24 +784,6 @@ contains
 
   end subroutine serial_no_init
 
-
-  !> Counts the propagation records starting with a given one
-  recursive function count_steps(propinfo) result(nsteps)
-
-    !> Most recent propagation record
-    type(propagation_info_t), intent(in) :: propinfo
-
-    !> Number of records
-    integer :: nsteps
-
-    if (allocated(propinfo%previous)) then
-      nsteps = count_steps(propinfo%previous) + 1
-    else
-      nsteps = 1
-    end if
-
-  end function count_steps
-
 end module mpi_cases
 
 
@@ -812,7 +792,7 @@ program test_mpi_cases
   use mpi_f08
   use fexcept_mpi, only : exception_t, mpi_down_frame_t => FEXCEPT_MPI_DOWN_FRAME_TYPE
   use mpi_cases, only : expectation_t, run_case
-  implicit none (type, external)
+  implicit none
 
   character(100) :: case
   type(exception_t), allocatable :: exc

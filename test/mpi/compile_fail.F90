@@ -19,7 +19,7 @@ module compile_fail
   use fexcept, only : down_frame_t => FEXCEPT_DOWN_FRAME_TYPE, exception_frame_t
   use fexcept_mpi, only : error_t, exception_t, general_error_t,&
       & mpi_down_frame_t => FEXCEPT_MPI_DOWN_FRAME_TYPE, mpi_exception_frame_t
-  implicit none (type, external)
+  implicit none
 
   private
   public :: misuse, serial_calling_mpi

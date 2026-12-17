@@ -10,7 +10,8 @@ target_link_libraries(test_serial_cases PRIVATE fexcept)
 target_compile_definitions(test_serial_cases PRIVATE FEXCEPT_DEBUG=$<CONFIG:Debug>)
 
 set(positive_cases
-  no_error raise_error raise_exception raise_exception_unallocated rethrow error_code stop_request
+  no_error raise_error raise_exception raise_exception_unallocated rethrow propagate_deep error_code
+  stop_request
 )
 # Misuse cases that must be detected (only checked in debug mode). The regular expressions match
 # the stop message without the compiler dependent prefix (e.g. "ERROR STOP " for gfortran).
@@ -66,6 +67,10 @@ foreach (case IN LISTS compile_fail_cases)
     set_tests_properties(serial_compile_fail_${case} PROPERTIES WILL_FAIL TRUE)
   endif ()
 endforeach ()
+# LFortran: no type check of the arguments of type-bound procedure calls
+fexcept_disable_for_compiler_bug(LFortran serial_compile_fail_raise_error_with_exception)
+# LFortran: non-allocatable actual argument accepted for an allocatable dummy argument
+fexcept_disable_for_compiler_bug(LFortran serial_compile_fail_raise_exception_nonalloc)
 
 
 # Mixed-mode tests: project A compiled in production mode, project B in debug mode, independent of

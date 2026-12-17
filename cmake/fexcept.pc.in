@@ -9,11 +9,11 @@ moduledir=${libdir}/@FEXCEPT_INSTALL_MODULEDIR@
 # Coarray flags (empty if FExcept was built without coarray support). If set, all code using FExcept
 # must be compiled and linked with them.
 coarray_flags=@FEXCEPT_COARRAY_FLAGS_PC@
-coarray_link_flags=@FEXCEPT_COARRAY_LINK_FLAGS_PC@
+coarray_link_libraries=@FEXCEPT_COARRAY_LINK_LIBRARIES_PC@
 
 Name: @PROJECT_NAME@
 Description: @PROJECT_DESCRIPTION@
 Version: @PROJECT_VERSION@
 
 Cflags: -I${moduledir} -I${includedir} ${coarray_flags}
-Libs: -L${libdir} -lfexcept ${coarray_flags} ${coarray_link_flags}
+Libs: -L${libdir} -lfexcept ${coarray_flags} ${coarray_link_libraries}

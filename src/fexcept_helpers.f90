@@ -9,7 +9,7 @@
 module fexcept_helpers
   use iso_fortran_env, only : error_unit
   use fexcept, only : exception_frame_t, source_location_t
-  implicit none (type, external)
+  implicit none
 
   private
   public :: frame_kind_t, frame_kinds

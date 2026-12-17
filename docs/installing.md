@@ -21,14 +21,15 @@ FExcept is built and installed with CMake. The relevant options are:
 | `CMAKE_BUILD_TYPE` | `RelWithDebInfo` | `Debug` enables the debug checks in the tests and examples. **Note:** Use `Debug` only when developing FExcept itself. Consumers should use a production build of the library, whether or not they enable the debug checks in their own code. |
 | `FEXCEPT_WITH_MPI`          | `OFF`                      | Builds the MPI exceptions (`fexcept_mpi`). Can not be combined with `FEXCEPT_WITH_COARRAY`. |
 | `FEXCEPT_WITH_COARRAY`      | `OFF`                      | Builds the coarray exceptions (`fexcept_coarray`). All FExcept libraries are then compiled with the coarray flags. Can not be combined with `FEXCEPT_WITH_MPI`. |
-| `FEXCEPT_COARRAY_FLAGS`     | empty (no defaults)        | Compiler and linker flags enabling coarrays, which select the coarray runtime (e.g. `-fcoarray=shared` for gfortran 16 or newer, `-coarray=shared` for the Intel compilers, `-coarray` for NAG). Must be set, unless the compiler needs no flags. |
-| `FEXCEPT_COARRAY_LINK_FLAGS` | empty                     | Additional linker flags for coarray programs (e.g. `-lcaf_mpi` for gfortran with OpenCoarrays and `FEXCEPT_COARRAY_FLAGS=-fcoarray=lib`) |
+| `FEXCEPT_COARRAY_FLAGS`     | empty (no defaults)        | Compiler and linker flags enabling coarrays, which select the coarray runtime (e.g. `-fcoarray=shared` for gfortran, `-coarray=shared` for the Intel compilers, `-coarray` for NAG). Must be set, unless the compiler needs no flags. |
+| `FEXCEPT_COARRAY_LINK_LIBRARIES` | empty                     | Libraries (linker flags) for coarray programs, added after the object files and the other libraries (e.g. `-lcaf_mpi` for gfortran with OpenCoarrays and `FEXCEPT_COARRAY_FLAGS=-fcoarray=lib`) |
 | `FEXCEPT_BUILD_EXAMPLES`    | `ON` for the top-level project | Builds the examples                                         |
 | `FEXCEPT_BUILD_TESTS`       | `ON` for the top-level project | Builds the tests (MPI tests only with `FEXCEPT_WITH_MPI`, coarray tests only with `FEXCEPT_WITH_COARRAY`) |
 | `FEXCEPT_INSTALL`           | `ON` for the top-level project | Installs the libraries, module files and package files      |
 | `FEXCEPT_TEST_MPI_NPROCS`   | `4`                        | Number of MPI processes for the MPI tests                   |
 | `FEXCEPT_TEST_COARRAY_NIMAGES` | `4`                     | Number of images for the coarray tests                      |
 | `FEXCEPT_TEST_COARRAY_LAUNCHER` | empty                  | Launcher for the coarray tests (e.g. `cafrun;-n;4` for OpenCoarrays) |
+| `FEXCEPT_TEST_KNOWN_COMPILER_BUGS` | `OFF`               | Runs the tests which are known to fail due to bugs of the compiler used (otherwise they are reported as not run) |
 
 The MPI tests are started via the launcher found by CMake's FindMPI module. It
 can be changed via its cache variables `MPIEXEC_EXECUTABLE`,
@@ -86,7 +87,8 @@ The MPI installation is found via CMake's FindMPI module. Make sure that the
 Fortran compiler (e.g. set via `-DCMAKE_Fortran_COMPILER`) matches the one of
 the MPI installation.
 
-**Serial + coarray variant** (here with gfortran 16 or newer):
+**Serial + coarray variant** (here with gfortran and its shared memory coarray
+runtime):
 
 ```sh
 cmake -B _build_coarray -DCMAKE_BUILD_TYPE=Release -DCMAKE_Fortran_COMPILER=gfortran \

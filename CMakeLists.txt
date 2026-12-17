@@ -4,7 +4,7 @@
 
 #[=================================================================================================[
 #                  Basic project definition
-]=================================================================================================]
+#]=================================================================================================]
 
 cmake_minimum_required(VERSION 3.25)
 
@@ -13,7 +13,9 @@ list(APPEND CMAKE_MESSAGE_CONTEXT FExcept)
 # The version is stored in the file VERSION (shared with the Meson and fpm builds)
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" _fexcept_version)
 string(STRIP "${_fexcept_version}" _fexcept_version)
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
+set_property(
+  DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION"
+)
 
 project(
   FExcept
@@ -24,7 +26,7 @@ project(
 
 #[=================================================================================================[
 #                  Options
-]=================================================================================================]
+#]=================================================================================================]
 
 option(
   FEXCEPT_WITH_MPI
@@ -43,10 +45,10 @@ set(
   "Compiler and linker flags enabling coarrays (no defaults, must be set if needed)"
 )
 set(
-  FEXCEPT_COARRAY_LINK_FLAGS
+  FEXCEPT_COARRAY_LINK_LIBRARIES
   ""
   CACHE STRING
-  "Additional linker flags for coarray programs (e.g. coarray runtime library)"
+  "Libraries linked into coarray programs after the object files (e.g. coarray runtime library)"
 )
 option(
   FEXCEPT_BUILD_EXAMPLES
@@ -87,17 +89,23 @@ set(
   CACHE STRING
   "Launcher for the coarray tests (e.g. 'cafrun;-n;4' for OpenCoarrays, default: none)"
 )
+option(
+  FEXCEPT_TEST_KNOWN_COMPILER_BUGS
+  "Whether to run the tests which are known to fail due to bugs of the compiler used"
+  OFF
+)
 # Settings rarely needed by users (shown only in the advanced view of ccmake and cmake-gui)
 mark_as_advanced(
   FEXCEPT_INSTALL_MODULEDIR
   FEXCEPT_TEST_MPI_NPROCS
   FEXCEPT_TEST_COARRAY_NIMAGES
   FEXCEPT_TEST_COARRAY_LAUNCHER
+  FEXCEPT_TEST_KNOWN_COMPILER_BUGS
 )
 
 #[=================================================================================================[
-#                  Project configuration                                                          #
-]=================================================================================================]
+#                  Project configuration
+#]=================================================================================================]
 
 include(CMakePackageConfigHelpers)
 include(GNUInstallDirs)
@@ -125,9 +133,9 @@ if (FEXCEPT_WITH_COARRAY)
 endif ()
 
 
-#[=============================================================================[
-#                       Main definition                                       #
-]=============================================================================]
+#[=================================================================================================[
+#                  Main definition
+#]=================================================================================================]
 
 add_subdirectory(src)
 
@@ -144,19 +152,19 @@ if (FEXCEPT_BUILD_TESTS)
 endif ()
 
 
-#[=============================================================================[
-#                       Install or Export                                     #
-]=============================================================================]
+#[=================================================================================================[
+#                  Install or Export
+#]=================================================================================================]
 
 if (FEXCEPT_INSTALL)
 
   # pkg-config files
   if (FEXCEPT_WITH_COARRAY)
     set(FEXCEPT_COARRAY_FLAGS_PC "${FEXCEPT_COARRAY_FLAGS}")
-    set(FEXCEPT_COARRAY_LINK_FLAGS_PC "${FEXCEPT_COARRAY_LINK_FLAGS}")
+    set(FEXCEPT_COARRAY_LINK_LIBRARIES_PC "${FEXCEPT_COARRAY_LINK_LIBRARIES}")
   else ()
     set(FEXCEPT_COARRAY_FLAGS_PC "")
-    set(FEXCEPT_COARRAY_LINK_FLAGS_PC "")
+    set(FEXCEPT_COARRAY_LINK_LIBRARIES_PC "")
   endif ()
   configure_file(cmake/fexcept.pc.in fexcept.pc @ONLY)
   set(pcfiles ${CMAKE_CURRENT_BINARY_DIR}/fexcept.pc)

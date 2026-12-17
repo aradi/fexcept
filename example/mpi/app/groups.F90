@@ -20,7 +20,7 @@ program example_mpi_groups
   use mpi_f08
   use fexcept_mpi, only : error_t, exception_t, general_error_t,&
       & mpi_down_frame_t => FEXCEPT_MPI_DOWN_FRAME_TYPE, mpi_exception_frame_t
-  implicit none (type, external)
+  implicit none
 
   !> Number of groups to create
   integer, parameter :: ngroups = 2
@@ -48,7 +48,7 @@ program example_mpi_groups
   end if
 
   call MPI_Finalize()
-  if (allocated(exc)) stop 1, quiet=.true.
+  if (allocated(exc)) stop 1
 
 contains
 

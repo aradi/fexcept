@@ -9,7 +9,7 @@ module mpi_proj_a
   use mpi_f08, only : MPI_Comm, MPI_Comm_rank
   use fexcept_mpi, only : exception_t, general_error_t,&
       & mpi_down_frame_t => FEXCEPT_MPI_DOWN_FRAME_TYPE, mpi_exception_frame_t
-  implicit none (type, external)
+  implicit none
 
   private
   public :: a_raise_on_rank0, a_missing_init, a_sloppy

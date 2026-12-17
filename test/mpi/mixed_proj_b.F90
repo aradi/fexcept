@@ -16,7 +16,7 @@ module mpi_proj_b
   use mpi_f08, only : MPI_Comm
   use fexcept_mpi, only : mpi_down_frame_t => FEXCEPT_MPI_DOWN_FRAME_TYPE, mpi_exception_frame_t
   use mpi_proj_a, only : a_missing_init, a_raise_on_rank0, a_sloppy
-  implicit none (type, external)
+  implicit none
 
   private
   public :: run_case
@@ -76,7 +76,7 @@ program test_mpi_mixed
   use mpi_f08, only : MPI_Comm_rank, MPI_COMM_WORLD, MPI_Finalize, MPI_Init
   use fexcept_mpi, only : exception_t, mpi_down_frame_t => FEXCEPT_MPI_DOWN_FRAME_TYPE
   use mpi_proj_b, only : run_case
-  implicit none (type, external)
+  implicit none
 
   character(100) :: case
   type(exception_t), allocatable :: exc

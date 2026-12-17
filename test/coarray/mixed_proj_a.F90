@@ -8,7 +8,7 @@
 module coarray_proj_a
   use fexcept_coarray, only : coarray_down_frame_t => FEXCEPT_COARRAY_DOWN_FRAME_TYPE,&
       & coarray_exception_frame_t, exception_t, general_error_t
-  implicit none (type, external)
+  implicit none
 
   private
   public :: a_raise_on_image1, a_missing_init, a_sloppy

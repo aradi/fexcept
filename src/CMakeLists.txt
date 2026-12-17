@@ -50,15 +50,21 @@ if (FEXCEPT_WITH_COARRAY)
   # In a coarray enabled build, all libraries and the code using them must be compiled (Fortran
   # sources only) and linked with the coarray flags, as some compilers (e.g. gfortran) change the
   # layout of derived types with allocatable components in coarray mode. All other FExcept libraries
-  # link to fexcept, so the flags are set (publicly) here. The link flags are only applied to
-  # executables, as they may pull in a static coarray runtime (e.g. gfortran's libcaf_shmem.a), which
-  # can not be linked into shared libraries.
+  # link to fexcept, so the flags are set (publicly) here. At link time, the flags are only applied
+  # to executables, as they may pull in a static coarray runtime (e.g. gfortran's libcaf_shmem.a),
+  # which can not be linked into shared libraries. The same holds for the coarray link libraries
+  # (FEXCEPT_COARRAY_LINK_LIBRARIES), which are added as link libraries, so that they follow the
+  # object files and the other libraries.
   target_compile_options(
     fexcept PUBLIC "$<$<COMPILE_LANGUAGE:Fortran>:${FEXCEPT_COARRAY_COMPILE_OPTIONS}>"
   )
   target_link_options(
     fexcept PUBLIC
     "$<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:${FEXCEPT_COARRAY_LINK_OPTIONS}>"
+  )
+  target_link_libraries(
+    fexcept INTERFACE
+    "$<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:${FEXCEPT_COARRAY_LINK_ITEMS}>"
   )
 endif ()
 fexcept_setup_library(fexcept)

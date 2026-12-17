@@ -14,7 +14,7 @@ program example_mpi_simple_fypp
   use mpi_f08
   use fexcept_mpi, only : error_t, exception_t, general_error_t,&
       & mpi_down_frame_t => ${FEXCEPT_MPI_DOWN_FRAME_TYPE}$, mpi_exception_frame_t
-  implicit none (type, external)
+  implicit none
 
   type(MPI_Comm) :: comm
   type(exception_t), allocatable :: exc
@@ -39,7 +39,7 @@ program example_mpi_simple_fypp
   end if
 
   call mpi_finalize()
-  if (allocated(exc)) stop 1, quiet=.true.
+  if (allocated(exc)) stop 1
 
 contains
 

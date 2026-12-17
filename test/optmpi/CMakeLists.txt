@@ -116,4 +116,8 @@ foreach (mode IN LISTS modes)
       set_tests_properties(optmpi_${mode}_compile_fail_${case} PROPERTIES WILL_FAIL TRUE)
     endif ()
   endforeach ()
+  # LFortran: no type check of the arguments of type-bound procedure calls
+  fexcept_disable_for_compiler_bug(LFortran optmpi_${mode}_compile_fail_propagate_serial)
+  # nvfortran: no type check of class(t) dummy arguments, if t has type-bound procedures
+  fexcept_disable_for_compiler_bug(NVHPC optmpi_${mode}_compile_fail_propagate_serial)
 endforeach ()

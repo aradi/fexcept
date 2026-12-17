@@ -16,7 +16,7 @@ module proj_b
   use fexcept, only : down_frame_t => FEXCEPT_DOWN_FRAME_TYPE, exception_frame_t, exception_t,&
       & general_error_t
   use proj_a, only : a_call_callback, a_missing_init, a_raise, a_raise_missing_init, a_sloppy
-  implicit none (type, external)
+  implicit none
 
   private
   public :: run_case
@@ -155,7 +155,7 @@ end module proj_b
 program test_mixed
   use fexcept, only : down_frame_t => FEXCEPT_DOWN_FRAME_TYPE, exception_frame_t, exception_t
   use proj_b, only : run_case
-  implicit none (type, external)
+  implicit none
 
   character(100) :: case
   type(exception_t), allocatable :: exc

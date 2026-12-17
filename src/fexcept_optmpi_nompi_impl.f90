@@ -9,7 +9,7 @@
 submodule (fexcept_optmpi_nompi) fexcept_optmpi_nompi_impl
   use fexcept_helpers, only : check_catch_, check_final_, check_init_, check_propagation_,&
       & check_raise_, frame_kinds
-  implicit none (type, external)
+  implicit none
 
 contains
 

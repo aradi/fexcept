@@ -9,6 +9,15 @@
 
 set(prefix "${CMAKE_CURRENT_BINARY_DIR}/install")
 
+# The Fortran flags of the FExcept build are passed to the example builds (e.g. options a compiler
+# needs to build FExcept at all)
+set(fortran_flags_options "-DCMAKE_Fortran_FLAGS=${CMAKE_Fortran_FLAGS}")
+foreach (config IN ITEMS DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
+  list(APPEND fortran_flags_options
+    "-DCMAKE_Fortran_FLAGS_${config}=${CMAKE_Fortran_FLAGS_${config}}"
+  )
+endforeach ()
+
 add_test(
   NAME example_install_fexcept
   COMMAND ${CMAKE_COMMAND} -DBINARY_DIR=${PROJECT_BINARY_DIR} -DPREFIX=${prefix}
@@ -42,6 +51,7 @@ function (fexcept_add_example_build name)
         -DCMAKE_BUILD_TYPE=$<CONFIG>
         -DCMAKE_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}
         -DCMAKE_PREFIX_PATH=${prefix}
+        ${fortran_flags_options}
         ${arg_OPTIONS}
   )
   set_tests_properties(
