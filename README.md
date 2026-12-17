@@ -251,7 +251,7 @@ manager](https://fpm.fortran-lang.org) (fpm 0.14 or newer).
 
 ```toml
 [dependencies]
-fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "v0.0.0" }
+fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "v0.1.0" }
 ```
 
 The dependency provides the module files and the directory of the include files,
@@ -266,7 +266,7 @@ declare the MPI metapackage of fpm as a dependency:
 
 ```toml
 [dependencies]
-fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "v0.0.0", features = ["mpi"] }
+fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "v0.1.0", features = ["mpi"] }
 mpi = "*"
 ```
 
@@ -277,7 +277,7 @@ flags via a feature included in the profiles:
 
 ```toml
 [dependencies]
-fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "v0.0.0", features = ["coarray"] }
+fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "v0.1.0", features = ["coarray"] }
 
 [features]
 coarray.gfortran.flags = "-fcoarray=shared"
@@ -315,11 +315,11 @@ for fpm:
 
   ```toml
   [features.nompi]
-  dependencies.fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "v0.0.0" }
+  dependencies.fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "v0.1.0" }
   preprocess.cpp.macros = ["FEXCEPT_OPTMPI_WITH_MPI=0"]
 
   [features.mpi]
-  dependencies.fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "v0.0.0", features = ["mpi"] }
+  dependencies.fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "v0.1.0", features = ["mpi"] }
   dependencies.mpi = "*"
   preprocess.cpp.macros = ["FEXCEPT_OPTMPI_WITH_MPI=1"]
   fortran.implicit-typing = true      # required by the MPI metapackage
@@ -350,7 +350,7 @@ include(FetchContent)
 FetchContent_Declare(
   FExcept
   GIT_REPOSITORY https://github.com/aradi/fexcept.git
-  GIT_TAG v0.0.0
+  GIT_TAG v0.1.0
 )
 set(FEXCEPT_WITH_MPI ON)  # only if the MPI exceptions are needed
 # For the coarray exceptions, set FEXCEPT_WITH_COARRAY and FEXCEPT_COARRAY_FLAGS instead

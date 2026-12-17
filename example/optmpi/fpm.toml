@@ -24,7 +24,7 @@ main = "simple.F90"
 # feature. (A feature of the project can therefore not enable the mpi feature of a general FExcept
 # dependency.)
 [features.nompi]
-dependencies.fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "v0.0.0" }
+dependencies.fexcept = { git = "https://github.com/aradi/fexcept.git", tag = "v0.1.0" }
 preprocess.cpp.macros = ["FEXCEPT_OPTMPI_WITH_MPI=0"]
 
 [features.mpi]
@@ -36,7 +36,7 @@ fortran.implicit-external = true
 
 [features.mpi.dependencies.fexcept]
 git = "https://github.com/aradi/fexcept.git"
-tag = "v0.0.0"
+tag = "v0.1.0"
 features = ["mpi"]
 
 # Profiles combining the build profile with the MPI setting (--profile and --features can not be
