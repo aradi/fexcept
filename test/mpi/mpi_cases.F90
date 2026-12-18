@@ -243,7 +243,7 @@ contains
 
     if (this%nsteps >= 0) then
       nsteps = 0
-      if (allocated(exc)) nsteps = exc%propagation_path%get_length()
+      if (allocated(exc)) nsteps = exc%propagation_path%length()
       if (nsteps /= this%nsteps) then
         failstat = 1
         write(*, "(a, i0, a, i0, a, i0)") "Rank ", rank, ": unexpected number of propagation&

@@ -110,8 +110,8 @@ module fexcept
     integer :: nsteps = 0
 
   contains
-    procedure :: get_length => propagation_path_get_length
-    procedure :: get_location => propagation_path_get_location
+    procedure :: length => propagation_path_length
+    procedure :: location => propagation_path_location
     procedure :: add_step => propagation_path_add_step
     procedure :: as_string => propagation_path_as_string
   end type propagation_path_t
@@ -239,7 +239,7 @@ module fexcept
 
 
     !> Number of propagation steps in the path
-    pure module function propagation_path_get_length(this) result(length)
+    pure module function propagation_path_length(this) result(length)
 
       !> Instance
       class(propagation_path_t), intent(in) :: this
@@ -247,22 +247,22 @@ module fexcept
       !> Number of steps (0 if no steps were recorded)
       integer :: length
 
-    end function propagation_path_get_length
+    end function propagation_path_length
 
 
     !> Location of a given propagation step
-    pure module function propagation_path_get_location(this, ind) result(location)
+    pure module function propagation_path_location(this, ind) result(location)
 
       !> Instance
       class(propagation_path_t), intent(in) :: this
 
-      !> Index of the step (1 <= ind <= get_length())
+      !> Index of the step (1 <= ind <= length())
       integer, intent(in) :: ind
 
       !> Location of the step
       type(source_location_t) :: location
 
-    end function propagation_path_get_location
+    end function propagation_path_location
 
 
     !> Appends a propagation step to the path

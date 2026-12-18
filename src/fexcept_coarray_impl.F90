@@ -11,7 +11,7 @@
 !! The documentation of the procedures is in the parent module fexcept_coarray.
 !!
 submodule (fexcept_coarray) fexcept_coarray_impl
-  use fexcept_helpers, only : check_catch_, check_final_, check_init_, check_propagation_,&
+  use fexcept_helpers, only : check_catch_, check_finalize_, check_init_, check_propagate_,&
       & check_raise_, detail_, frame_kinds, stop_
   implicit none
 
@@ -105,7 +105,7 @@ contains
 
     logical :: had_exception
 
-    call check_propagation_(this%serial_frame_, upstream%serial_frame_, frame_kinds%coarray,&
+    call check_propagate_(this%serial_frame_, upstream%serial_frame_, frame_kinds%coarray,&
         & frame_kinds%coarray, file, line)
     call check_current_team_(upstream, file, line)
     if (this%num_images_ > upstream%num_images_) then
@@ -161,7 +161,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    call check_propagation_(&
+    call check_propagate_(&
         & this%serial_frame_, upstream, frame_kinds%coarray, frame_kinds%serial, file, line)
     call this%coarray_exception_frame_t%propagate_to_serial(upstream, file, line)
     call upstream%record_propagation(file, line)
@@ -180,7 +180,7 @@ contains
     ! the diagnostics refer to the actual kind of the upstream frame.
     select type (down_frame)
     class is (checked_exception_frame_t)
-      call check_propagation_(&
+      call check_propagate_(&
           & down_frame, this%serial_frame_, frame_kinds%serial, frame_kinds%coarray, file, line)
     end select
     call down_frame%propagate(this%serial_frame_, file, line)
@@ -192,7 +192,7 @@ contains
   module subroutine checked_coarray_exception_frame_final(this)
     type(checked_coarray_exception_frame_t), intent(in) :: this
 
-    call check_final_(this%serial_frame_, frame_kinds%coarray, this%init_location)
+    call check_finalize_(this%serial_frame_, frame_kinds%coarray, this%init_location)
 
   end subroutine checked_coarray_exception_frame_final
 

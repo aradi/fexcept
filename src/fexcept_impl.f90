@@ -7,7 +7,7 @@
 !! The documentation of the (public) procedures is in the parent module fexcept.
 !!
 submodule (fexcept) fexcept_impl
-  use fexcept_helpers, only : check_catch_, check_final_, check_init_, check_propagation_,&
+  use fexcept_helpers, only : check_catch_, check_finalize_, check_init_, check_propagate_,&
       & check_raise_, frame_kinds
   implicit none
 
@@ -75,16 +75,16 @@ contains
   end function source_location_as_string
 
 
-  pure module function propagation_path_get_length(this) result(length)
+  pure module function propagation_path_length(this) result(length)
     class(propagation_path_t), intent(in) :: this
     integer :: length
 
     length = this%nsteps
 
-  end function propagation_path_get_length
+  end function propagation_path_length
 
 
-  pure module function propagation_path_get_location(this, ind) result(location)
+  pure module function propagation_path_location(this, ind) result(location)
     class(propagation_path_t), intent(in) :: this
     integer, intent(in) :: ind
     type(source_location_t) :: location
@@ -94,7 +94,7 @@ contains
     end if
     location = this%locations(ind)
 
-  end function propagation_path_get_location
+  end function propagation_path_location
 
 
   pure module subroutine propagation_path_add_step(this, location)
@@ -144,7 +144,7 @@ contains
       str = "<No error available>"
     end if
     str = str // new_line("a") // "-> raised at " // this%location%as_string()
-    if (this%propagation_path%get_length() > 0) then
+    if (this%propagation_path%length() > 0) then
       str = str // new_line("a") // this%propagation_path%as_string()
     end if
 
@@ -256,7 +256,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    call check_propagation_(this, upstream, frame_kinds%serial, frame_kinds%serial, file, line)
+    call check_propagate_(this, upstream, frame_kinds%serial, frame_kinds%serial, file, line)
     call this%exception_frame_t%propagate(upstream, file, line)
     call upstream%record_propagation(file, line)
 
@@ -315,7 +315,7 @@ contains
   module subroutine checked_exception_frame_final(this)
     type(checked_exception_frame_t), intent(in) :: this
 
-    call check_final_(this, frame_kinds%serial, this%init_location)
+    call check_finalize_(this, frame_kinds%serial, this%init_location)
 
   end subroutine checked_exception_frame_final
 

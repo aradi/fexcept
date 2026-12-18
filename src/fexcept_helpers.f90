@@ -13,7 +13,7 @@ module fexcept_helpers
 
   private
   public :: frame_kind_t, frame_kinds
-  public :: check_init_, check_raise_, check_catch_, check_propagation_, check_final_
+  public :: check_init_, check_raise_, check_catch_, check_propagate_, check_finalize_
   public :: detail_, exception_detail_, stop_
 
 
@@ -120,7 +120,7 @@ contains
   !! The upstream frame may be a serial one or one of the same kind as the downstream frame, as
   !! specified by frame_kind_up.
   !!
-  subroutine check_propagation_(down_frame, up_frame, frame_kind_down, frame_kind_up, file, line)
+  subroutine check_propagate_(down_frame, up_frame, frame_kind_down, frame_kind_up, file, line)
     class(exception_frame_t), intent(in) :: down_frame
     class(exception_frame_t), intent(in) :: up_frame
     type(frame_kind_t), intent(in) :: frame_kind_down
@@ -145,11 +145,11 @@ contains
           & // exception_detail_(up_frame))
     end if
 
-  end subroutine check_propagation_
+  end subroutine check_propagate_
 
 
   !> Checks a checked frame going out of scope
-  subroutine check_final_(frame, frame_kind, init_location)
+  subroutine check_finalize_(frame, frame_kind, init_location)
     class(exception_frame_t), intent(in) :: frame
     type(frame_kind_t), intent(in) :: frame_kind
     type(source_location_t), intent(in) :: init_location
@@ -161,7 +161,7 @@ contains
           & // exception_detail_(frame))
     end if
 
-  end subroutine check_final_
+  end subroutine check_finalize_
 
 
   !> Line with a labeled location for diagnostic messages

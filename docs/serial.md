@@ -328,8 +328,8 @@ is compiled in production mode, `as_string()` only returns the error and its
 origin.
 
 To process the steps in your code, use the component `propagation_path` of the
-exception: its method `get_length()` returns the number of recorded steps,
-`get_location(ii)` the location of step `ii` (as `source_location_t`).
+exception: its method `length()` returns the number of recorded steps,
+`location(ii)` the location of step `ii` (as `source_location_t`).
 
 In debug mode, the error stops triggered by a misuse also report the location
 of the macro which detected it. If a frame is passed to a routine while it

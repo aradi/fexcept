@@ -7,7 +7,7 @@
 !! Mirrors the implementation of the MPI exception frames (fexcept_mpi_impl) without communication.
 !!
 submodule (fexcept_optmpi_nompi) fexcept_optmpi_nompi_impl
-  use fexcept_helpers, only : check_catch_, check_final_, check_init_, check_propagation_,&
+  use fexcept_helpers, only : check_catch_, check_finalize_, check_init_, check_propagate_,&
       & check_raise_, frame_kinds
   implicit none
 
@@ -90,7 +90,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    call check_propagation_(this%serial_frame_, upstream%serial_frame_, frame_kinds%nompi,&
+    call check_propagate_(this%serial_frame_, upstream%serial_frame_, frame_kinds%nompi,&
         & frame_kinds%nompi, file, line)
     call this%optmpi_exception_frame_t%sync_propagate(upstream, file, line)
     if (upstream%serial_frame_%has_exception()) then
@@ -140,7 +140,7 @@ contains
     character(*), intent(in) :: file
     integer, intent(in) :: line
 
-    call check_propagation_(&
+    call check_propagate_(&
         & this%serial_frame_, upstream, frame_kinds%nompi, frame_kinds%serial, file, line)
     call this%optmpi_exception_frame_t%propagate_to_serial(upstream, file, line)
     call upstream%record_propagation(file, line)
@@ -159,7 +159,7 @@ contains
     ! the diagnostics refer to the actual kind of the upstream frame.
     select type (down_frame)
     class is (checked_exception_frame_t)
-      call check_propagation_(&
+      call check_propagate_(&
           & down_frame, this%serial_frame_, frame_kinds%serial, frame_kinds%nompi, file, line)
     end select
     call down_frame%propagate(this%serial_frame_, file, line)
@@ -170,7 +170,7 @@ contains
   module subroutine checked_optmpi_exception_frame_final(this)
     type(checked_optmpi_exception_frame_t), intent(in) :: this
 
-    call check_final_(this%serial_frame_, frame_kinds%nompi, this%init_location)
+    call check_finalize_(this%serial_frame_, frame_kinds%nompi, this%init_location)
 
   end subroutine checked_optmpi_exception_frame_final
 

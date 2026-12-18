@@ -369,7 +369,7 @@ program test_serial_cases
 #if FEXCEPT_DEBUG
     ok = ok .and. trace_matches(exc%propagation_path, expected_trace)
 #else
-    ok = ok .and. exc%propagation_path%get_length() == 0
+    ok = ok .and. exc%propagation_path%length() == 0
 #endif
     if (.not. ok) write(*, "(a)") "Unexpected propagation info"
     write(*, "(a)") exc%as_string()
@@ -397,10 +397,10 @@ contains
     type(source_location_t) :: location
     integer :: ii
 
-    matches = path%get_length() == size(lines)
+    matches = path%length() == size(lines)
     if (.not. matches) return
     do ii = 1, size(lines)
-      location = path%get_location(ii)
+      location = path%location(ii)
       matches = location%line == lines(ii) .and. location%file == __FILE__
       if (.not. matches) return
     end do
